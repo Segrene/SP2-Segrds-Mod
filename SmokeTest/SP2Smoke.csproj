@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../FlightHUD/FlightHUD.csproj;../AceCamera/AceCamera.csproj" Private="false" />
+  </ItemGroup>
+</Project>

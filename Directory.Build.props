@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <GameRoot Condition="'$(GameRoot)' == ''">C:\Program Files (x86)\Steam\steamapps\common\SimplePlanes 2</GameRoot>
+    <Managed>$(GameRoot)\SimplePlanes 2_Data\Managed</Managed>
+    <Loader>$(MSBuildThisFileDirectory)_local\loader\BepInEx\core</Loader>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <NuGetAudit>false</NuGetAudit>
+    <Version>0.1.1</Version>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Loader)\BepInEx.dll;$(Loader)\0Harmony.dll;$(Managed)\Game.dll;$(Managed)\Jundroo.Common.dll;$(Managed)\Jundroo.Packages.dll;$(Managed)\ThirdParty.dll;$(Managed)\Rewired_Core.dll;$(Managed)\UnityEngine*.dll;$(Managed)\Unity.InputSystem.dll" Private="false" />
+    <Reference Include="$(Managed)\netstandard.dll" Private="false" />
+  </ItemGroup>
+</Project>

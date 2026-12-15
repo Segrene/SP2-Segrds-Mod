@@ -1,0 +1,14 @@
+_local/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+/release/
+*.dll
+*.pdb
+*.zip
+*.log
+*.cfg
+.env
+.env.*
