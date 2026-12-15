@@ -8,9 +8,12 @@
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <NuGetAudit>false</NuGetAudit>
     <Version>0.1.1</Version>
-    <DebugType>embedded</DebugType>
+    <DebugType Condition="'$(Configuration)' != 'Release'">embedded</DebugType>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)LICENSE" LogicalName="LICENSE" />
     <Reference Include="$(Loader)\BepInEx.dll;$(Loader)\0Harmony.dll;$(Managed)\Game.dll;$(Managed)\Jundroo.Common.dll;$(Managed)\Jundroo.Packages.dll;$(Managed)\ThirdParty.dll;$(Managed)\Rewired_Core.dll;$(Managed)\UnityEngine*.dll;$(Managed)\Unity.InputSystem.dll" Private="false" />
     <Reference Include="$(Managed)\netstandard.dll" Private="false" />
   </ItemGroup>

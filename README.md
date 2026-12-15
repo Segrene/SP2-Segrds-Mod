@@ -9,12 +9,22 @@ Two independent BepInEx plugins for the Windows Steam edition of SimplePlanes 2.
 
 Press **Insert** to toggle the on-screen mod buttons. Drag the buttons to reposition them. If another plugin uses Insert, change `key_button` in each configuration file.
 
-## Install or update
+## Download and install
 
-1. Close the game. In Steam, open the local files for SimplePlanes 2.
-2. If BepInEx 5 Mono x64 is already installed, skip this step. Otherwise extract [BepInEx_win_x64_5.4.23.5.zip](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.5) alongside `SimplePlanes 2.exe`.
-3. Copy the desired plugin files from the build output into `BepInEx\plugins\`. For updates, replace only the matching DLL. Keep a single copy of each plugin.
-4. Start a solo flight. The mod buttons appear on the left by default.
+[**Get the latest release**](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest) · [Test results](TESTS.md)
+
+Close SimplePlanes 2. In Steam, open **Manage → Browse local files** and find `SimplePlanes 2.exe`.
+
+| Your setup | What to download | Where to put it |
+| --- | --- | --- |
+| First BepInEx installation on Windows x64 | The **win-x64.zip** asset with both mods and BepInEx 5.4.23.5 | Extract its contents directly beside the game executable. The `BepInEx` folder and `winhttp.dll` should be in the same folder as the executable. |
+| BepInEx 5 Mono x64 already installed | [FlightHUD.dll](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/FlightHUD.dll), [AceCamera.dll](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/AceCamera.dll), or both | Place the DLLs in `BepInEx\plugins\`. Replace only the matching files and keep one copy of each. |
+
+If you already have a different loader, check compatibility before extracting the ZIP. GitHub's automatic source archives are for developers. The release includes `SHA256SUMS.txt` for verifying downloads.
+
+Start **Fly Solo**. The mod buttons appear on the left by default. To use just one mod from the ZIP, remove the other mod's DLL before launching.
+
+## Settings and removal
 
 Settings are stored under `%USERPROFILE%\AppData\LocalLow\Jundroo\SimplePlanes 2\` in `FlightHUD\flighthud.cfg` and `AceCamera\acecamera.cfg`.
 
@@ -37,3 +47,7 @@ The two plugin DLLs are written to `release\`. Use `-Install` to install both in
 Tested in Fly Solo on SimplePlanes 2 0.7.10.102f with BepInEx 5.4.23.5. Game updates may change internal APIs. VR and multiplayer compatibility are unverified. Check server rules before using mods online.
 
 For development, `.\build.ps1 -TestFlight` installs both plugins, launches the game, runs the solo test with the current craft, and exits. Use the default map with the HUD and minimap enabled. The game may save preferences and play statistics. Local screenshots and logs go under `_local\tests\`. See [test results](TESTS.md).
+
+## License
+
+FlightHUD and AceCamera are available under the [MIT License](LICENSE). Each plugin contains the license as an embedded resource. The starter ZIP includes separate notices for BepInEx and its dependencies, including UnityDoorstop 4.5.0 and its corresponding source archive. Game files are not included.
