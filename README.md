@@ -2,6 +2,8 @@
 
 Two independent BepInEx plugins for the Windows Steam edition of SimplePlanes 2. Install either one or use them together.
 
+> **AI disclosure** — Both plugins contain AI-generated code, and AI helped write the documentation. Bugs and inaccuracies may remain. Please [report any issues](https://github.com/Segrene/SP2-Segrds-Mod/issues).
+
 | Plugin | Features | Default controls |
 | --- | --- | --- |
 | FlightHUD 0.1.2 | Flight instruments, a minimap, and separate cockpit and external HUD layouts | Click **HUD** for settings. Press `Numpad *` to show or hide the HUD. |
@@ -22,7 +24,11 @@ Close SimplePlanes 2. In Steam, open **Manage → Browse local files** and find 
 
 If you already have a different loader, check compatibility before extracting the ZIP. GitHub's automatic source archives are for developers. The release includes `SHA256SUMS.txt` for verifying downloads.
 
-Start **Fly Solo**. The mod buttons appear on the left by default. To use just one mod from the ZIP, remove the other mod's DLL before launching.
+To use just one mod from the ZIP, remove the other mod's DLL before launching the game.
+
+Start a flight. The mod buttons appear on the left by default.
+
+**Multiplayer** — Both plugins worked in limited multiplayer testing. Check the server rules before using them online. If the rules are unclear, ask the host first.
 
 ## Settings and removal
 
@@ -44,7 +50,7 @@ The two plugin DLLs are written to `release\`. Use `-Install` to install both in
 
 ## Compatibility and testing
 
-Tested in Fly Solo on SimplePlanes 2 0.7.10.102f with BepInEx 5.4.23.5. Game updates may change internal APIs. VR and multiplayer compatibility are unverified. Check server rules before using mods online.
+Automated flight tests ran in Fly Solo on SimplePlanes 2 0.7.10.102f with BepInEx 5.4.23.5. VR remains untested. Game updates may change internal APIs.
 
 For development, `.\build.ps1 -TestFlight` installs both plugins, launches the game, runs the solo test with the current craft, and exits. Use the default map with the HUD and minimap enabled. The game may save preferences and play statistics. Local screenshots and logs go under `_local\tests\`. See [test results](TESTS.md).
 
