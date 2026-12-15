@@ -2,11 +2,13 @@
 
 Two independent BepInEx plugins for the Windows Steam edition of SimplePlanes 2. Install either one or use them together.
 
+![FlightHUD instruments and minimap in AceCamera during a banking turn over the ocean](docs/flight-hud-ace-camera.png)
+
 > **AI disclosure** — Both plugins contain AI-generated code, and AI helped write the documentation. Bugs and inaccuracies may remain. Please [report any issues](https://github.com/Segrene/SP2-Segrds-Mod/issues).
 
 | Plugin | Features | Default controls |
 | --- | --- | --- |
-| FlightHUD 0.1.2 | Flight instruments, a minimap, and separate cockpit and external HUD layouts | Click **HUD** for settings. Press `Numpad *` to show or hide the HUD. |
+| FlightHUD 0.1.3 | Flight instruments, a minimap, and separate cockpit and external HUD layouts | Click **HUD** for settings. Press `Numpad *` to show or hide the HUD. |
 | AceCamera 0.1.1 | A chase camera with Rigid, Dynamic, and Velocity profiles | Cycle views past **Chase View** or click **CAM**. Hold **N** to follow the selected object. |
 
 Press **Insert** to toggle the on-screen mod buttons. Drag the buttons to reposition them. If another plugin uses Insert, change `key_button` in each configuration file.

@@ -19,7 +19,7 @@ using SgModUi;
 
 public partial class FlightHud : MonoBehaviour
 {
-    public const string Version = "0.1.2";
+    public const string Version = "0.1.3";
 
     // Settings (flighthud.cfg)
     class Settings

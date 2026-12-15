@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Assets.Scripts.Flight;
 using Assets.Scripts.Flight.Combat;
 using Assets.Scripts.Flight.UI;
 using SgModUi;
@@ -118,11 +119,13 @@ public partial class FlightHud
         var system = ac.TargetingSystem;
         if (system == null) return;
         if (cfg.Incoming) MirrorWarning(system.CurrentWarningState);
-        if (!cfg.KeepMarkers || !FlightUIScript.UIHidden) return;
+        // F9 toggles the flight UI instance without setting the static UIHidden flag.
+        var ui = FlightSceneScript.Instance?.FlightUI;
+        if (!cfg.KeepMarkers || cfg.HideWithUi || ui == null || (ui.Visible && !FlightUIScript.UIHidden)) return;
         foreach (var entry in system.Targets)
         {
             var target = entry?.Target;
-            if (target == null || !target.Visible || target.IsDead || entry.Occluded) continue;
+            if (target == null || !entry.IsTracking || !target.Visible || target.IsDead || entry.Occluded) continue;
             if (target.MaxVisibleRange > 0 && entry.Distance > target.MaxVisibleRange) continue;
             var p = projCam.WorldToScreenPoint(target.Position);
             if (p.z <= 0 || p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
