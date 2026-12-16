@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Assets.Scripts.Flight;
-using Assets.Scripts.Flight.UI;
 using UnityEngine;
 
 public partial class FlightHud
@@ -16,7 +15,7 @@ public partial class FlightHud
     {
         panelRects.Clear();
         panelTop = 0;
-        if (!cfg.AvoidGameUi || FlightUIScript.UIHidden) return;
+        if (!cfg.AvoidGameUi || FlightUiHidden) return;
         var panel = FlightSceneScript.Instance.FlightUI?.InstrumentPanel;
         if (panel == null || !panel.gameObject.activeInHierarchy) return;
         if (panelRoot == null || panelRoot != panel.transform)

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 
 using UnityEngine;
 
@@ -27,11 +26,12 @@ public static class AceCameraTests
         Run("TargetHoldFramingSphericalSwingAndLostTarget", TestTargetHoldFramingSphericalSwingAndLostTarget);
         Run("FloatingOriginNoSnapVsTeleportSnap", TestFloatingOriginNoSnapVsTeleportSnap);
         Run("ZeroDtReapplyIsIdempotent", TestZeroDtReapplyIsIdempotent);
-        Run("ChaseIdentityMathReproducesExactPose", TestChaseIdentityMathReproducesExactPose);
+        Run("LegacyProfileMigration", TestLegacyProfileMigration);
         Run("TargetKeyHoldTapHoldAndTabShiftPreservation", TestTargetKeyHoldTapHoldAndTabShiftPreservation);
         Run("RejectNonFiniteConfig", TestRejectNonFiniteConfig);
         Run("PadlockFrameContinuity", TestPadlockFrameContinuity);
         Run("VelocityTailSlideContinuity", TestVelocityTailSlideContinuity);
+        Run("LevelHorizon", TestLevelHorizon);
 
         Debug.Log(string.Format("[AceCameraTests] finished: passed={0}, failed={1}", passed, failed));
         if (failed > 0)
@@ -113,42 +113,13 @@ public static class AceCameraTests
             "basepitch = 12.5"
         }, out var common, out var profiles, out var version, errors.Add);
         Check(errors.Count == 6, "invalid numbers must be reported individually: " + errors.Count);
-        Check(common.UiScale == 0f && common.ButtonPos == new Vector2(-1f, -1f), "invalid UI values");
-        CheckNear(common.TargetKeyHoldTime, 0.22f, 0.001f, "invalid hold threshold");
+        Check(profiles[0].UiScale == 0f && profiles[0].ButtonPos == new Vector2(-1f, -1f), "invalid UI values");
+        CheckNear(profiles[0].TargetKeyHoldTime, 0.22f, 0.001f, "invalid hold threshold");
         CheckNear(profiles[0].AimHeight, 0.75f, 0.001f, "invalid aim height");
         CheckNear(profiles[0].BasePitch, 12.5f, 0.001f, "valid line after bad values");
         var output = new AceCameraSolver().Step(MakeBaseInput(profiles[0]));
         Check(IsFinite(output.CameraPosition) && IsFinite(output.CameraRotation), "invalid camera pose");
     }
-
-    // Simulate the reflected game types without loading SimplePlanes in the editor.
-    sealed class Manager
-    {
-        public readonly List<Controller> Controllers = new List<Controller>();
-        public Controller Chase { get; private set; }
-        public Manager()
-        {
-            Chase = new Controller(this, true, 20f, () => null, null);
-            Controllers.Add(Chase);
-        }
-    }
-
-    sealed class Controller
-    {
-        public string Name { get; set; }
-        public bool IsActive { get; set; }
-        public Func<Transform> Track;
-        public Vector2 Delta = Vector2.zero;
-        public float Distance;
-        public Controller(Manager manager, bool center, float distance, Func<Transform> track, Func<Rigidbody> body)
-        {
-            Track = track;
-            Distance = distance;
-            Name = "Chase View";
-            IsActive = true;
-        }
-    }
-
 
     static void TestPadlockFrameContinuity()
     {
@@ -229,18 +200,30 @@ public static class AceCameraTests
             17.5f, 0.1f, "speed fade during reverse flight");
     }
 
+    static void TestLevelHorizon()
+    {
+        Check(!new AceCameraProfile().LevelHorizon, "leveling should be opt-in");
+        foreach (float pitch in new[] { -90f, -65f, 0f, 40f, 90f })
+        foreach (float roll in new[] { -160f, 0f, 42f, 90f, 180f })
+        {
+            var source = Quaternion.Euler(pitch, 50f, roll);
+            var level = AceCameraSolver.LevelRoll(source, Vector3.forward);
+            Check(Vector3.Distance(level * Vector3.forward, source * Vector3.forward) < 0.001f, "changed aim");
+            CheckNear((level * Vector3.right).y, 0f, 0.001f, "banked horizon");
+            if (Mathf.Abs(pitch) < 90f) Check((level * Vector3.up).y > 0f, "inverted horizon");
+            else Check((level * Vector3.right).z > 0.99f, "unstable vertical view");
+        }
+    }
+
     static void TestConfigRoundTripAndProfileIsolation()
     {
-        var c = new AceCameraCommon
-        {
-            Enabled = true,
-            ActiveProfile = 2,
-            KeyTargetHold = KeyCode.Mouse3,
-            KeyProfile = KeyCode.KeypadDivide,
-            TargetKeyHoldEnabled = false,
-            TargetKeyHoldTime = 0.34f
-        };
+        var c = new AceCameraCommon { Enabled = true };
         var ps = AceCameraConfigIO.CreateDefaultProfiles();
+        ps[2].LevelHorizon = true;
+        ps[2].KeyTargetHold = KeyCode.Mouse3;
+        ps[2].KeyProfile = KeyCode.KeypadDivide;
+        ps[2].TargetKeyHoldEnabled = false;
+        ps[2].TargetKeyHoldTime = 0.34f;
         ps[0].Inertia = 0.08f;
         ps[0].RecenterSpeed = 12.5f;
         ps[0].AoaBlend = 0.25f;
@@ -275,10 +258,11 @@ public static class AceCameraTests
         Check(ver == "0.1", "version mismatch: " + ver);
         Check(ps2.Count == 4, "4 profiles must survive round-trip, got " + ps2.Count);
         Check(c2.ActiveProfile == 3, "active profile index mismatch");
-        Check(c2.KeyTargetHold == KeyCode.Mouse3, "target hold key mismatch (M4 = Mouse3)");
-        Check(c2.KeyProfile == KeyCode.KeypadDivide, "key_profile mismatch");
-        Check(!c2.TargetKeyHoldEnabled, "targetkeyhold mismatch");
-        CheckNear(c2.TargetKeyHoldTime, 0.34f, 0.001f, "targetkeyholdtime mismatch");
+        Check(!ps2[0].LevelHorizon && ps2[2].LevelHorizon && ps2[3].LevelHorizon, "horizon setting lost");
+        Check(ps2[3].KeyTargetHold == KeyCode.Mouse3, "target hold key mismatch (M4 = Mouse3)");
+        Check(ps2[3].KeyProfile == KeyCode.KeypadDivide, "key_profile mismatch");
+        Check(!ps2[3].TargetKeyHoldEnabled, "targetkeyhold mismatch");
+        CheckNear(ps2[3].TargetKeyHoldTime, 0.34f, 0.001f, "targetkeyholdtime mismatch");
         Check(ps2[0].Name == "Rigid", "p1 name");
         CheckNear(ps2[0].Inertia, 0.08f, 0.001f, "p1 inertia");
         CheckNear(ps2[0].AoaBlend, 0.25f, 0.001f, "p1 aoablend preserved on all profiles");
@@ -308,6 +292,15 @@ public static class AceCameraTests
         Check(ps2.Count == 2 && c2.ActiveProfile == 1, "named profile selection must match index 1");
         CheckNear(ps2[1].AoaLimit, 160f, 0.01f, "named profile settings");
 
+        Check(errs.Count == 0, "profile reload errors");
+    }
+
+    static void TestLegacyProfileMigration()
+    {
+        AceCameraCommon c2;
+        List<AceCameraProfile> ps2;
+        string ver;
+        var errs = new List<string>();
         // Legacy [rigid] / [dynamic] cfg compatibility
         string[] legacy = { "style = dynamic", "[rigid]", "inertia = 0.05", "[dynamic]", "inertia = 0.70", "aoablend = 0.80" };
         AceCameraConfigIO.Parse(legacy, out c2, out ps2, out ver, errs.Add);
@@ -323,6 +316,23 @@ public static class AceCameraTests
         AceCameraConfigIO.Parse(prev3, out c2, out ps2, out ver, errs.Add);
         Check(ps2.Count == 3 && c2.ActiveProfile == 2, "prev 3-slot cfg migration");
         Check(ps2[0].Name == "Rigid" && ps2[1].Name == "Dynamic" && ps2[2].Name == "Velocity", "prev 3-slot default names");
+
+        string[] old = { "enabled = false", "profile = 2", "levelhorizon = true", "key_menu = F7",
+            "key_button = F8", "key_view = V", "key_recenter = R", "key_profile = F6", "button = false",
+            "buttonpos = 0.3,0.4", "uiscale = 1.2", "targetkeyholdtime = 0.36",
+            "[profile1]", "[profile2]", "levelhorizon = false", "key_menu = F2", "button = true" };
+        AceCameraConfigIO.Parse(old, out c2, out ps2, out ver, errs.Add);
+        Check(!c2.Enabled && c2.ActiveProfile == 1 && ps2[0].LevelHorizon && !ps2[1].LevelHorizon, "legacy horizon defaults");
+        Check(!ps2[0].ShowButton && ps2[1].ShowButton && ps2[0].KeyMenu == KeyCode.F7 && ps2[1].KeyMenu == KeyCode.F2, "profile overrides");
+        string upgraded = AceCameraConfigIO.Serialize("0.2.0", c2, ps2);
+        Check(!upgraded.Substring(0, upgraded.IndexOf("[profile1]", StringComparison.Ordinal)).Contains("levelhorizon"), "global horizon key");
+        AceCameraConfigIO.Parse(upgraded.Split('\n'), out c2, out ps2, out ver, errs.Add);
+        Check(ps2[1].KeyView == KeyCode.V && ps2[0].KeyButton == KeyCode.F8 &&
+            ps2[1].KeyRecenter == KeyCode.R && ps2[0].KeyProfile == KeyCode.F6, "profile hotkeys");
+        Check(ps2[1].ButtonPos == new Vector2(0.3f, 0.4f) && ps2[0].UiScale == 1.2f, "profile UI");
+        ps2[0].CopyMotionFrom(AceCameraProfile.CreateVelocityDefaults());
+        Check(ps2[0].LevelHorizon && ps2[0].KeyMenu == KeyCode.F7 && ps2[0].AoaLimit == 180, "preset should retain preferences");
+        Check(errs.Count == 0, "legacy config errors");
 
         // Default slot is index 0 (Rigid defaults)
         var freshCommon = new AceCameraCommon();
@@ -681,62 +691,6 @@ public static class AceCameraTests
         Check(Quaternion.Angle(second.CameraRotation, first.CameraRotation) < 1e-4f, "zero-dt reapply shifted rotation");
         CheckNear(second.FieldOfView, first.FieldOfView, 1e-4f, "zero-dt reapply shifted FOV");
         Check((third.CameraPosition - first.CameraPosition).magnitude < 1e-5f, "repeated zero-dt reapply drifted");
-    }
-
-    // Verifies that ChaseCameraController.Update() lines 64-85 evaluate identically to our
-    // finalPos and finalRot when _deltaRotation = (0,0) and dummyAnchor is configured by ResolveAnchorCallback.
-    static void TestChaseIdentityMathReproducesExactPose()
-    {
-        Quaternion[] testRots =
-        {
-            Quaternion.identity,
-            Quaternion.Euler(7.5f, 0f, 0f),
-            Quaternion.Euler(-89.5f, 35f, 120f),
-            Quaternion.Euler(89.5f, -140f, 180f),
-            Quaternion.AngleAxis(-90f, Vector3.right),
-            Quaternion.AngleAxis(180f, Vector3.forward) * Quaternion.Euler(22f, -65f, 15f)
-        };
-        Vector3[] testPositions =
-        {
-            new Vector3(0f, 100f, -20f),
-            new Vector3(1234.5f, 3600.2f, -890.1f)
-        };
-        Vector3[] testPans =
-        {
-            Vector3.zero,
-            new Vector3(1.5f, -0.8f, 2.2f)
-        };
-
-        for (int r = 0; r < testRots.Length; r++)
-        {
-            Quaternion finalRot = testRots[r];
-            Vector3 finalPos = testPositions[r % testPositions.Length];
-            Vector3 panOffset = testPans[r % testPans.Length];
-            float dist = 18.5f;
-            float num = 0.016f;
-
-            // Setup as in ResolveAnchorCallback
-            Vector3 finalUp = finalRot * Vector3.up;
-            Quaternion sharedRot = finalRot;
-            float sharedDist = dist;
-            Vector3 cameraUp = finalUp;
-            Vector3 anchorPos = finalPos + (finalRot * Vector3.forward) * dist - panOffset;
-            Quaternion anchorRot = finalRot;
-            Vector2 deltaRot = Vector2.zero;
-
-            // Simulate ChaseCameraController.Update() lines 64-85 verbatim
-            Quaternion b = anchorRot * Quaternion.Euler(deltaRot.x, deltaRot.y, 0f);
-            sharedRot = Quaternion.Slerp(sharedRot, b, 3f * num);
-            Vector3 position = anchorPos + panOffset;
-            Vector3 camPos = position - sharedRot * Vector3.forward * sharedDist;
-            cameraUp = Vector3.Lerp(cameraUp, anchorRot * Vector3.up, 3f * num);
-            Quaternion camRot = Quaternion.LookRotation((position - camPos).normalized, cameraUp);
-
-            float posErr = (camPos - finalPos).magnitude;
-            float rotErr = Quaternion.Angle(camRot, finalRot);
-            Check(posErr < 1e-3f, "Chase identity pos mismatch at case " + r + ": err=" + posErr);
-            Check(rotErr < 1e-2f, "Chase identity rot mismatch at case " + r + ": err=" + rotErr);
-        }
     }
 
     static void TestTargetKeyHoldTapHoldAndTabShiftPreservation()

@@ -17,7 +17,7 @@ using SgModUi;
 
 public class AceCamera : MonoBehaviour
 {
-    public const string Version = "0.1.1";
+    public const string Version = "0.2.0";
     public const string ViewModeName = "Ace Camera";
     const int TerrainLayerMask = 1048576; // 1 << 20 (same as InteractiveCameraController.ForceCameraAboveTerrain)
     const BindingFlags AnyInst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -92,7 +92,7 @@ public class AceCamera : MonoBehaviour
 
     // ---------------- UI (SgModUi Kit 1.4) ----------------
     readonly ModWindow win = new ModWindow(0x4143414D, "AceCamera " + Version) { Width = 360f };
-    readonly ScreenButton btn = new ScreenButton(6);            // 0 VD, 1 HUD, 2..5 Kraka, 6 AceCamera
+    readonly ScreenButton btn = new ScreenButton(6);            // Slot 6 on the shared mod bar
     readonly Toast toast = new Toast("AceCamera", 6);
     readonly PointerBlocker blocker = new PointerBlocker("AceCamera", 2);
     Rect menuOpenRect, buttonRect;
@@ -100,6 +100,7 @@ public class AceCamera : MonoBehaviour
 
     int menuFoldSig = -1;
     bool shrinkMenu;
+    bool foldCamera = true;
     bool foldFollow = true;
     bool foldRecenter = true;
     bool foldFov = false;
@@ -148,7 +149,7 @@ public class AceCamera : MonoBehaviour
         catch (Exception e) { Show("folder error: " + e.Message); }
 
         watcher = new CfgWatcher(cfgPath);
-        if (LoadConfig() && (fresh || cfgVersion != Version)) SaveConfig();
+        if (LoadConfig() && (fresh || cfgVersion != Version || common.LegacyPreferences)) SaveConfig();
         SubscribeEvents();
     }
 
@@ -346,6 +347,7 @@ public class AceCamera : MonoBehaviour
             string text = AceCameraConfigIO.Serialize(Version, common, profiles);
             File.WriteAllText(cfgPath, text, new UTF8Encoding(false));
             cfgVersion = Version;
+            common.LegacyPreferences = false;
             if (watcher != null) watcher.Mark();
         }
         catch (Exception e)
@@ -475,26 +477,27 @@ public class AceCamera : MonoBehaviour
     {
         if (Keys.Blocked()) return;
 
-        if (Keys.Pressed(common.KeyButton))
+        var bindings = ActiveProfile;
+        if (Keys.Pressed(bindings.KeyButton))
         {
-            common.ShowButton = !common.ShowButton;
+            bindings.ShowButton = !bindings.ShowButton;
             MarkDirty();
         }
-        if (Keys.Pressed(common.KeyMenu))
+        if (Keys.Pressed(bindings.KeyMenu))
         {
             ToggleMenu();
         }
-        if (Keys.Pressed(common.KeyProfile) && profiles.Count > 1)
+        if (Keys.Pressed(bindings.KeyProfile) && profiles.Count > 1)
         {
             SetActiveProfileSlot((ActiveSlot + 1) % profiles.Count, true);
         }
-        if (GameUi.InLevel && common.Enabled && Keys.Pressed(common.KeyView))
+        if (GameUi.InLevel && common.Enabled && Keys.Pressed(bindings.KeyView))
         {
             CameraManagerScript camMgr = GetCameraManager();
             EnsureInjected(camMgr);
             SelectAceCamera(camMgr, true, true);
         }
-        if (GameUi.InLevel && common.Enabled && Keys.Pressed(common.KeyRecenter))
+        if (GameUi.InLevel && common.Enabled && Keys.Pressed(bindings.KeyRecenter))
         {
             pendingManualRecenter = true;
         }
@@ -524,13 +527,13 @@ public class AceCamera : MonoBehaviour
         }
 
         // 1. Dedicated padlock key (N / Mid / M4 / M5 / custom KeyCode)
-        if (!inAce || !ActiveProfile.TargetHoldEnabled || uiBlocked || common.KeyTargetHold == KeyCode.None)
+        if (!inAce || !ActiveProfile.TargetHoldEnabled || uiBlocked || ActiveProfile.KeyTargetHold == KeyCode.None)
         {
             prevTargetHoldKeyDown = false;
         }
         else
         {
-            bool down = Input.GetKey(common.KeyTargetHold);
+            bool down = Input.GetKey(ActiveProfile.KeyTargetHold);
             if (toggleMode && down && !prevTargetHoldKeyDown)
             {
                 if (targetHoldToggledOn) targetHoldToggledOn = false;
@@ -540,7 +543,7 @@ public class AceCamera : MonoBehaviour
         }
 
         // 2. Game Next-Target key tap/hold intercept (short tap = NextTarget, long hold = Target Hold / toggle)
-        bool wantIntercept = Application.isFocused && inAce && common.TargetKeyHoldEnabled && ActiveProfile.TargetHoldEnabled;
+        bool wantIntercept = Application.isFocused && inAce && ActiveProfile.TargetKeyHoldEnabled && ActiveProfile.TargetHoldEnabled;
         if (!wantIntercept)
         {
             RestoreGameTargetInputs();
@@ -576,7 +579,7 @@ public class AceCamera : MonoBehaviour
             uiBlocked || paused,
             nextIn.GetButton(),
             prevTargetDown,
-            common.TargetKeyHoldTime,
+            ActiveProfile.TargetKeyHoldTime,
             Time.unscaledDeltaTime);
 
         if (toggleMode)
@@ -675,7 +678,7 @@ public class AceCamera : MonoBehaviour
     {
         EnsureProfilesNonEmpty();
         AceCameraProfile target = ActiveProfile;
-        target.CopySettingsFrom(AceCameraProfile.CreatePreset(preset));
+        target.CopyMotionFrom(AceCameraProfile.CreatePreset(preset));
         profileDropdownOpen = false;
         confirmDeleteProfile = false;
         if (!target.TargetHoldToggle) targetHoldToggledOn = false;
@@ -773,7 +776,7 @@ public class AceCamera : MonoBehaviour
         }
 
         bool uiBlocked = GUIUtility.keyboardControl != 0 || GameUi.Typing || GameUi.DialogOpen || GameUi.MenuOpen;
-        bool keyDown = !uiBlocked && common.KeyTargetHold != KeyCode.None && Input.GetKey(common.KeyTargetHold);
+        bool keyDown = !uiBlocked && ActiveProfile.KeyTargetHold != KeyCode.None && Input.GetKey(ActiveProfile.KeyTargetHold);
         bool targetHoldReq = ActiveProfile.TargetHoldToggle
             ? targetHoldToggledOn
             : (keyDown || targetKeyHoldActive);
@@ -828,6 +831,8 @@ public class AceCamera : MonoBehaviour
         Vector3 finalPos = output.CameraPosition;
         Quaternion finalRot = output.CameraRotation;
         ApplyTerrainAndSeaClearance(craftPos, output.LookAtReference, ref finalPos, ref finalRot);
+        if (ActiveProfile.LevelHorizon)
+            finalRot = AceCameraSolver.LevelRoll(finalRot, hookedCamMgr.CameraTransform.right);
 
         float dist = Mathf.Max(output.CameraDistance, 1.5f);
 
@@ -891,7 +896,7 @@ public class AceCamera : MonoBehaviour
 
     // ---------------- UI ----------------
 
-    float UiScale { get { return Ui.Scale(common.UiScale); } }
+    float UiScale { get { return Ui.Scale(ActiveProfile.UiScale); } }
 
     void ToggleMenu()
     {
@@ -952,14 +957,14 @@ public class AceCamera : MonoBehaviour
         Matrix4x4 oldMatrix = Ui.PushScale(s);
         float w = Screen.width / s, h = Screen.height / s;
 
-        if (common.ShowButton)
+        if (ActiveProfile.ShowButton)
         {
-            btn.Pos = common.ButtonPos;
+            btn.Pos = ActiveProfile.ButtonPos;
             string label = common.Enabled
                 ? ("CAM " + (ActiveSlot + 1))
                 : "CAM";
             int r = btn.Draw(label, common.Enabled, win.Open, w, h);
-            common.ButtonPos = btn.Pos;
+            ActiveProfile.ButtonPos = btn.Pos;
             if (r == ScreenButton.Clicked) ToggleMenu();
             else if (r == ScreenButton.Moved) MarkDirty();
             buttonRect = btn.Rect;
@@ -973,7 +978,7 @@ public class AceCamera : MonoBehaviour
 
         menuOpenRect = win.Draw(
             DrawMenuWindow,
-            common.ShowButton ? btn.Rect : new Rect(),
+            ActiveProfile.ShowButton ? btn.Rect : new Rect(),
             new Vector2(Mathf.Round(w * 0.5f - win.Width * 0.5f), 60f),
             w, h);
 
@@ -1179,6 +1184,10 @@ public class AceCamera : MonoBehaviour
         GUILayout.EndHorizontal();
 
         AceCameraProfile p = ActiveProfile;
+        if (Ui.Fold(ref foldCamera, "Camera"))
+        {
+            p.LevelHorizon = MenuToggle(p.LevelHorizon, "Keep Horizon Level");
+        }
 
         if (Ui.Fold(ref foldFollow, "Follow & Inertia"))
         {
@@ -1220,21 +1229,21 @@ public class AceCamera : MonoBehaviour
             string nextHoldLabel = p.TargetHoldToggle
                 ? "Next-target key hold (tap=switch, hold=toggle)"
                 : "Next-target key hold (tap=switch, hold=track)";
-            common.TargetKeyHoldEnabled = MenuToggle(common.TargetKeyHoldEnabled, nextHoldLabel);
-            if (common.TargetKeyHoldEnabled)
+            p.TargetKeyHoldEnabled = MenuToggle(p.TargetKeyHoldEnabled, nextHoldLabel);
+            if (p.TargetKeyHoldEnabled)
             {
-                common.TargetKeyHoldTime = MenuRange("Hold time", common.TargetKeyHoldTime, 0.10f, 0.50f, 0.02f, common.TargetKeyHoldTime.ToString("0.00", IC) + " s");
+                p.TargetKeyHoldTime = MenuRange("Hold time", p.TargetKeyHoldTime, 0.10f, 0.50f, 0.02f, p.TargetKeyHoldTime.ToString("0.00", IC) + " s");
             }
 
-            int keyIdx = Array.IndexOf(TargetKeyChoices, common.KeyTargetHold);
+            int keyIdx = Array.IndexOf(TargetKeyChoices, p.KeyTargetHold);
             if (Ui.Choice("Key", ref keyIdx, TargetKeyLabels) && keyIdx >= 0 && keyIdx < TargetKeyChoices.Length)
             {
-                common.KeyTargetHold = TargetKeyChoices[keyIdx];
+                p.KeyTargetHold = TargetKeyChoices[keyIdx];
                 MarkDirty();
             }
             if (keyIdx < 0)
             {
-                GUILayout.Label("  Custom key (cfg): " + Keys.Label(common.KeyTargetHold));
+                GUILayout.Label("  Custom key (cfg): " + Keys.Label(p.KeyTargetHold));
             }
 
             int modeIdx = p.TargetHoldToggle ? 1 : 0;
@@ -1249,21 +1258,21 @@ public class AceCamera : MonoBehaviour
             p.TargetHoldElevation = MenuRange("Elevation", p.TargetHoldElevation, 0f, 25f, 1f, p.TargetHoldElevation.ToString("0", IC) + " deg");
         }
 
-        if (Ui.Fold(ref foldAdvanced, "Advanced (all profiles)"))
+        if (Ui.Fold(ref foldAdvanced, "Advanced"))
         {
-            if (Ui.ScaleRow(ref common.UiScale)) MarkDirty();
-            common.ShowButton = MenuToggle(common.ShowButton, "Screen button (drag to move)");
+            if (Ui.ScaleRow(ref p.UiScale)) MarkDirty();
+            p.ShowButton = MenuToggle(p.ShowButton, "Screen button (drag to move)");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Reset button pos")) { common.ButtonPos = new Vector2(-1f, -1f); MarkDirty(); }
+            if (GUILayout.Button("Reset button pos")) { p.ButtonPos = new Vector2(-1f, -1f); MarkDirty(); }
             if (GUILayout.Button("Dump info")) WriteDiagnosticDump();
             GUILayout.EndHorizontal();
 
-            GUILayout.Label("Keys: Target Hold " + KeyDisplay(common.KeyTargetHold)
-                + (common.TargetKeyHoldEnabled ? " + NextTarget hold" : "")
-                + ", Buttons " + KeyDisplay(common.KeyButton)
-                + (common.KeyProfile != KeyCode.None ? ", Profile " + KeyDisplay(common.KeyProfile) : "")
-                + (common.KeyView != KeyCode.None ? ", View " + KeyDisplay(common.KeyView) : "")
-                + (common.KeyRecenter != KeyCode.None ? ", Recenter " + KeyDisplay(common.KeyRecenter) : ""));
+            GUILayout.Label("Keys: Target Hold " + KeyDisplay(p.KeyTargetHold)
+                + (p.TargetKeyHoldEnabled ? " + NextTarget hold" : "")
+                + ", Buttons " + KeyDisplay(p.KeyButton)
+                + (p.KeyProfile != KeyCode.None ? ", Profile " + KeyDisplay(p.KeyProfile) : "")
+                + (p.KeyView != KeyCode.None ? ", View " + KeyDisplay(p.KeyView) : "")
+                + (p.KeyRecenter != KeyCode.None ? ", Recenter " + KeyDisplay(p.KeyRecenter) : ""));
         }
 
         switch (Ui.Footer(true, true))
@@ -1293,7 +1302,7 @@ public class AceCamera : MonoBehaviour
 
         int foldSig = (foldFollow ? 1 : 0) | (foldRecenter ? 2 : 0) | (foldFov ? 4 : 0) |
                       (foldTarget ? 8 : 0) | (foldAdvanced ? 16 : 0) |
-                      (common.TargetKeyHoldEnabled ? 64 : 0) |
+                      (foldCamera ? 32 : 0) | (ActiveProfile.TargetKeyHoldEnabled ? 64 : 0) |
                       (profileDropdownOpen ? 128 : 0) |
                       (renamingProfile ? 256 : 0) |
                       (confirmDeleteProfile ? 512 : 0) |

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Reference Include="$(Managed)\Enviro3.Runtime.dll;$(Managed)\WaveHarmonic.Crest.dll;$(Managed)\WaveHarmonic.Crest.Shared.dll" Private="false" />
+  </ItemGroup>
+</Project>

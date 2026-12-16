@@ -7,7 +7,8 @@ public partial class FlightHud
     // Keep separate coordinates for pending and displayed tiles so the previous map remains available during refresh.
     sealed class TerrainChart
     {
-        const int N = 448, Rows = 32;
+        const int Rows = 32;
+        readonly int N;
         const float Border = 1.85f;
         struct Tile
         {
@@ -16,9 +17,16 @@ public partial class FlightHud
         }
 
         readonly List<Tile> tiles = new List<Tile>();
-        readonly float[,] samples = new float[Rows, N];
-        readonly float[] heights = new float[N * N];
-        readonly Color32[] pixels = new Color32[N * N];
+        readonly float[,] samples;
+        readonly float[] heights;
+        readonly Color32[] pixels;
+        public TerrainChart(int size = 448)
+        {
+            N = size;
+            samples = new float[Rows, N];
+            heights = new float[N * N];
+            pixels = new Color32[N * N];
+        }
         public static readonly Color32 Ocean = new Color32(8, 29, 42, 235);
         public Texture2D Texture;
         public Vector2 Center;
@@ -45,7 +53,10 @@ public partial class FlightHud
                 nextCheck = now + 2f;
                 tiles.Clear();
                 int stamp = 0;
-                foreach (var terrain in Terrain.activeTerrains)
+                var loaded = Assets.Scripts.Flight.Proximity.ProximityLoader.Instance?.Terrains;
+                IEnumerable<Terrain> sources = loaded != null && loaded.Count > 0
+                    ? (IEnumerable<Terrain>)loaded : Terrain.activeTerrains;
+                foreach (var terrain in sources)
                 {
                     if (terrain == null || terrain.terrainData == null) continue;
                     TerrainData data = terrain.terrainData;

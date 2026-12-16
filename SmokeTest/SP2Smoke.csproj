@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../FlightHUD/FlightHUD.csproj;../AceCamera/AceCamera.csproj" Private="false" />
+    <ProjectReference Include="../FlightHUD/FlightHUD.csproj;../AceCamera/AceCamera.csproj;../ViewDistance/ViewDistance.csproj" Private="false" />
+    <Reference Include="$(Managed)\Enviro3.Runtime.dll" Private="false" />
   </ItemGroup>
 </Project>

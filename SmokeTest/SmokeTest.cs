@@ -4,14 +4,19 @@ using System.Collections.Generic;
 using System.Reflection;
 using Assets.Scripts.Flight;
 using Assets.Scripts.Flight.Cameras;
+using Assets.Scripts.Flight.Proximity;
+using Assets.Scripts.Flight.Proximity.Occlusion;
 using Assets.Scripts.Input;
 using BepInEx;
+using Enviro;
 using UnityEngine;
+using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
 
-[BepInPlugin("sg.sp2.smoke", "SP2Smoke", "0.1.1")]
+[BepInPlugin("sg.sp2.smoke", "SP2Smoke", "0.2.0")]
 [BepInDependency("sg.sp2.acecamera")]
 [BepInDependency("sg.sp2.flighthud")]
+[BepInDependency("sg.sp2.viewdistance")]
 public sealed class SmokeTest : BaseUnityPlugin
 {
     private float deadline;
@@ -54,6 +59,8 @@ public sealed class SmokeTest : BaseUnityPlugin
         while (SceneManager.GetActiveScene().name != "MainMenu") yield return null;
         yield return new WaitForSecondsRealtime(3f);
         AceCameraTests.RunAll();
+        FlightRouteTests.Run();
+        ViewDistanceTests.RunAll();
         Logger.LogInfo("Starting Fly Solo");
         Assets.Scripts.Game.Instance.SceneManager.LoadFlight();
         while (FlightSceneScript.Instance == null || FlightSceneScript.Instance.LocalPlayer == null)
@@ -68,6 +75,8 @@ public sealed class SmokeTest : BaseUnityPlugin
         var camera = CameraManagerScript.Instance;
         var hud = FindFirstObjectByType<FlightHud>();
         var ace = FindFirstObjectByType<AceCamera>();
+        var vd = FindFirstObjectByType<ViewDistance>();
+        Require(vd != null, "ViewDistance missing");
         var views = Read<List<CameraController>>(camera, "_cameraControllers");
         Logger.LogInfo("Views=" + string.Join(", ", views.ConvertAll(v => v.Name)));
         Require(views.FindAll(v => v.Name == AceCamera.ViewModeName).Count == 1, "Ace registration");
@@ -109,7 +118,7 @@ public sealed class SmokeTest : BaseUnityPlugin
         }
         camera.SwitchToCamera(original);
         yield return new WaitForSecondsRealtime(1);
-        foreach (var mod in new MonoBehaviour[] { hud, ace })
+        foreach (var mod in new MonoBehaviour[] { hud, ace, vd })
         {
             var method = mod.GetType().GetMethod("ToggleMenu", Fields);
             method.Invoke(mod, null);
@@ -171,11 +180,137 @@ public sealed class SmokeTest : BaseUnityPlugin
         }
         finally { common.ActiveProfile = savedProfile; }
         Require(Read<ICollection>(hud, "airports").Count > 0 && Read<bool>(ace,"hasLastOutput"), "Airports or Ace missing");
+
+        // ViewDistance runtime check: 100% baseline -> 200% + clear fog -> restore to baseline.
+        var vdCfg = Read<ViewDistanceConfig>(vd, "cfg");
+        bool origVdEnabled = vdCfg.Enabled;
+        float origVdPct = vdCfg.Percent;
+        float origVdFogPct = vdCfg.FogPercent;
+        var mSetPct = vd.GetType().GetMethod("SetPercent", Fields);
+        var mSetFog = vd.GetType().GetMethod("SetFogPercent", Fields);
+        var mOptimal = vd.GetType().GetMethod("ApplyOptimalPreset", Fields);
+        var mVanilla = vd.GetType().GetMethod("ApplyVanillaPreset", Fields);
+        var fOcclMinPx = typeof(OcclusionManager).GetField("_minPixelSize", Fields);
+        var fOcclVis = typeof(OcclusionManager).GetField("_currentActiveIndex", Fields);
+        var fProxList = typeof(ProximityLoader).GetField("_proximityLoadedObjects", Fields);
+        try
+        {
+            vdCfg.Enabled = true;
+            mSetPct.Invoke(vd, new object[] { 100f, false });
+            mSetFog.Invoke(vd, new object[] { -1f, false });
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            float baseFar = camera.MainCamera.farClipPlane;
+            var em = EnviroManager.instance;
+            float baseFogMod = em != null && em.Fog != null ? em.Fog.customFogDensityModifer : 1f;
+            float baseCloudSat = em != null && em.VolumetricClouds != null && em.VolumetricClouds.settingsGlobal != null
+                ? em.VolumetricClouds.settingsGlobal.atmosphereColorSaturateDistance : 0f;
+            var om = OcclusionManager.Instance;
+            float baseMinPx = om != null && fOcclMinPx != null ? (float)fOcclMinPx.GetValue(om) : 0f;
+            int baseOcclVis = om != null && fOcclVis != null ? (int)fOcclVis.GetValue(om) : -1;
+            int baseProxLoaded = CountLoadedProximity(fProxList);
+            double baseAllocMb = Profiler.GetTotalAllocatedMemoryLong() / 1048576.0;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "air_vd100.png"));
+            yield return new WaitForSecondsRealtime(0.4f);
+
+            // Optimal preset check: 150% visibility + 1000% fog (0.1x density)
+            mOptimal.Invoke(vd, new object[] { false });
+            yield return new WaitForSecondsRealtime(0.9f);
+            float optFar = camera.MainCamera.farClipPlane;
+            float optFogMod = em != null && em.Fog != null ? em.Fog.customFogDensityModifer : -1f;
+            float optCloudSat = em != null && em.VolumetricClouds != null && em.VolumetricClouds.settingsGlobal != null
+                ? em.VolumetricClouds.settingsGlobal.atmosphereColorSaturateDistance : 0f;
+            float optMinPx = om != null && fOcclMinPx != null ? (float)fOcclMinPx.GetValue(om) : 0f;
+            int optProxLoaded = CountLoadedProximity(fProxList);
+            Logger.LogInfo(string.Format(
+                "ViewDistance Optimal: far={0:0}m fogMod={1:0.###} cloudSat={2:0}m minPx={3:0.#} proxLoaded={4}",
+                optFar, optFogMod, optCloudSat, optMinPx, optProxLoaded));
+            Require(Mathf.Abs(optFar - Mathf.Min(baseFar * 1.5f, vdCfg.MaxFar)) < 50f, "VD Optimal far clip mismatch");
+            if (em != null && em.Fog != null) Require(Mathf.Abs(optFogMod - 0.1f) < 0.01f, "VD Optimal fogMod mismatch");
+            if (baseCloudSat > 0f) Require(optCloudSat >= 49000f, "VD Optimal cloudSat mismatch");
+            if (om != null && om.isActiveAndEnabled && baseMinPx > 0f)
+                Require(Mathf.Abs(optMinPx - Mathf.Max(vdCfg.MinOcclusionPx, baseMinPx / 1.5f)) < 0.1f, "VD Optimal minPx mismatch");
+
+            // Exercise the restart callback while the scene objects survive.
+            vd.GetType().GetMethod("OnLevelRestarted", Fields).Invoke(vd, new object[] { null, EventArgs.Empty });
+            Require(Mathf.Abs(camera.MainCamera.farClipPlane - baseFar) < 50f, "VD restart did not restore camera");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Require(Mathf.Abs(camera.MainCamera.farClipPlane - optFar) < 50f, "VD restart applied camera scale twice");
+            if (om != null && om.isActiveAndEnabled && baseMinPx > 0f)
+                Require(Mathf.Abs((float)fOcclMinPx.GetValue(om) - optMinPx) < 0.1f, "VD restart scaled occlusion twice");
+            Logger.LogInfo("ViewDistance restart callback passed");
+            vdCfg.Enabled = false;
+            yield return new WaitForSecondsRealtime(0.25f);
+            Require(Mathf.Abs(camera.MainCamera.farClipPlane - baseFar) < 50f, "VD disable left camera scaled");
+            if (em != null && em.Fog != null)
+                Require(Mathf.Abs(em.Fog.customFogDensityModifer - baseFogMod) < 0.01f, "VD disable left fog scaled");
+            vdCfg.Enabled = true;
+            Logger.LogInfo("ViewDistance disable check passed");
+
+            mSetPct.Invoke(vd, new object[] { 200f, false });
+            mSetFog.Invoke(vd, new object[] { 0f, false });
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            float boostFar = camera.MainCamera.farClipPlane;
+            float boostFogMod = em != null && em.Fog != null ? em.Fog.customFogDensityModifer : -1f;
+            float boostCloudSat = em != null && em.VolumetricClouds != null && em.VolumetricClouds.settingsGlobal != null
+                ? em.VolumetricClouds.settingsGlobal.atmosphereColorSaturateDistance : 0f;
+            float boostMinPx = om != null && fOcclMinPx != null ? (float)fOcclMinPx.GetValue(om) : 0f;
+            int boostOcclVis = om != null && fOcclVis != null ? (int)fOcclVis.GetValue(om) : -1;
+            int boostProxLoaded = CountLoadedProximity(fProxList);
+            double boostAllocMb = Profiler.GetTotalAllocatedMemoryLong() / 1048576.0;
+
+            Logger.LogInfo(string.Format(
+                "ViewDistance 100%->200%+Clear: far {0:0}->{1:0}m | fogMod {2:0.##}->{3:0.##} | cloudSat {4:0}->{5:0}m | minPx {6:0.#}->{7:0.#} (vis {8}->{9}) | proxLoaded {10}->{11} | alloc {12:0.0}->{13:0.0} MB",
+                baseFar, boostFar, baseFogMod, boostFogMod, baseCloudSat, boostCloudSat,
+                baseMinPx, boostMinPx, baseOcclVis, boostOcclVis, baseProxLoaded, boostProxLoaded, baseAllocMb, boostAllocMb));
+
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "air_vd200_clear.png"));
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Require(Mathf.Abs(boostFar - Mathf.Min(baseFar * 2f, vdCfg.MaxFar)) < 50f, "VD camera far clip not scaled");
+            if (em != null && em.Fog != null) Require(boostFogMod <= 0.001f, "VD Enviro fog not cleared");
+            if (baseCloudSat > 0f) Require(boostCloudSat > baseCloudSat * 1.5f, "VD cloud sat distance not raised");
+            if (om != null && om.isActiveAndEnabled && baseMinPx > 0f)
+                Require(Mathf.Abs(boostMinPx - Mathf.Max(vdCfg.MinOcclusionPx, baseMinPx * 0.5f)) < 0.1f, "VD occlusion minPx not scaled");
+
+            mVanilla.Invoke(vd, new object[] { false });
+            yield return new WaitForSecondsRealtime(0.6f);
+
+            Require(Mathf.Abs(camera.MainCamera.farClipPlane - baseFar) < 50f, "VD camera far clip not restored");
+            if (em != null && em.Fog != null) Require(Mathf.Abs(em.Fog.customFogDensityModifer - baseFogMod) < 0.01f, "VD Enviro fog not restored");
+            if (baseCloudSat > 0f) Require(Mathf.Abs(em.VolumetricClouds.settingsGlobal.atmosphereColorSaturateDistance - baseCloudSat) < 10f, "VD cloud sat not restored");
+            if (om != null && om.isActiveAndEnabled && baseMinPx > 0f)
+                Require(Mathf.Abs((float)fOcclMinPx.GetValue(om) - baseMinPx) < 0.1f, "VD occlusion minPx not restored");
+            Logger.LogInfo("ViewDistance runtime apply & restore passed");
+        }
+        finally
+        {
+            vdCfg.Enabled = origVdEnabled;
+            mSetPct.Invoke(vd, new object[] { origVdPct, false });
+            mSetFog.Invoke(vd, new object[] { origVdFogPct, false });
+        }
+
         FlightSceneScript.Instance.ExitLevel();
         while (SceneManager.GetActiveScene().name != "MainMenu") yield return null;
         yield return new WaitForSecondsRealtime(2);
-        Logger.LogInfo("PASS: solo flight, views, HUD, input restoration, exit");
+        Logger.LogInfo("PASS: solo flight, views, HUD, ViewDistance, input restoration, exit");
         Application.Quit();
+    }
+
+    private static int CountLoadedProximity(FieldInfo fProxList)
+    {
+        var loader = ProximityLoader.Instance;
+        if (loader == null || fProxList == null) return -1;
+        var list = fProxList.GetValue(loader) as IList;
+        if (list == null) return -1;
+        int n = 0;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var it = list[i] as ProximityLoader.ProximityLoaderItem;
+            if (it != null && it.State == ProximityLoader.ProximityLoaderItemState.Loaded) n++;
+        }
+        return n;
     }
     private void CheckTelemetry(FlightHud hud, FlightScenePlayer player)
     {

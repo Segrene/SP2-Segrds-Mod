@@ -115,7 +115,7 @@ public partial class FlightHud
         }
         try
         {
-            if (cfg.MapRange == 0f) AutoRange(ac.TargetingSystem?.CurrentTarget, cockpitT.position);
+            if (cfg.MapRange == 0f) AutoRange(VisibleTarget(ac.TargetingSystem?.CurrentTrackedTarget), cockpitT.position);
             else autoTarget = null;
         }
         catch (Exception) { AutoRange(null, Vector3.zero); }
@@ -270,14 +270,19 @@ public partial class FlightHud
     {
         Rect bar = RangeBar();
         float unit = bar.width / 8f;
-        return new Rect(bar.x + (i == 0 ? 0 : i + 1) * unit, bar.y, i == 0 ? 2 * unit : unit, bar.height);
+        return new Rect(bar.x + i * unit, bar.y, unit, bar.height);
     }
 
-    bool MapButtonsActive() => cfg.Minimap && HudVisible() && !win.Open &&
+    bool MapButtonsActive() => !worldOpen && cfg.Minimap && HudVisible() && !win.Open &&
         !GameUi.DialogOpen && !GameMenuOpen();
 
     void MapInput()
     {
+        if (GUI.Button(RangeCell(MapRanges.Length), GUIContent.none, GUIStyle.none))
+        {
+            OpenPlanner();
+            return;
+        }
         for (int i = 0; i < MapRanges.Length; i++)
         {
             if (GUI.Button(RangeCell(i), GUIContent.none, GUIStyle.none) && cfg.MapRange != MapRanges[i])
@@ -295,14 +300,15 @@ public partial class FlightHud
         faint.a *= 0.46f;
         Rect bar = RangeBar();
         Box(bar.xMin, bar.yMin, bar.xMax, bar.yMax, w, faint);
-        for (int i = 0; i < MapRanges.Length; i++)
+        for (int i = 0; i <= MapRanges.Length; i++)
         {
             Rect cell = RangeCell(i);
-            bool selected = cfg.MapRange == MapRanges[i];
+            bool world = i == MapRanges.Length;
+            bool selected = !world && cfg.MapRange == MapRanges[i];
             if (i > 0) Line(G(cell.x, cell.yMin), G(cell.x, cell.yMax), w, faint, false);
             if (selected) Box(cell.xMin, cell.yMin, cell.xMax, cell.yMax, 1.65f * w, ink);
-            Label(G(cell.center.x, cell.center.y), RangeNames[i], Mathf.RoundToInt(cell.height * 0.55f),
-                TextAnchor.MiddleCenter, selected ? Color.white : ink, false, cell.width - 4f * w);
+            Label(G(cell.center.x, cell.center.y), world ? "W" : i == 0 ? "A" : RangeNames[i], Mathf.RoundToInt(cell.height * 0.55f),
+                TextAnchor.MiddleCenter, world ? RouteInk : selected ? Color.white : ink, false, cell.width - 4f * w);
         }
     }
 
@@ -353,15 +359,15 @@ public partial class FlightHud
         {
             var system = ac.TargetingSystem;
             if (system == null || system.Targets == null) return;
-            ITarget current = system.CurrentTarget;
+            var current = system.CurrentTrackedTarget;
             foreach (var tracked in system.Targets)
             {
-                var item = tracked?.Target;
-                if (item == null || !item.Visible || tracked.Occluded) continue;
-                if (item == current || item.IsDead) continue;
-                MapSymbol(item, false);
+                if (tracked == current) continue;
+                var item = VisibleTarget(tracked);
+                if (item != null) MapSymbol(item, false);
             }
-            if (current != null && !current.IsDead) MapSymbol(current, true);
+            var selected = VisibleTarget(current);
+            if (selected != null) MapSymbol(selected, true);
         }
         catch (MissingReferenceException) { }
         catch (InvalidOperationException) { }

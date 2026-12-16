@@ -34,7 +34,7 @@ dotnet build "$PSScriptRoot\SmokeTest\SP2Smoke.csproj" -c Release -m:1 -p:UseSha
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 $release = Join-Path $PSScriptRoot 'release'
 New-Item -ItemType Directory -Force -Path $release | Out-Null
-$mods = 'AceCamera','FlightHUD'
+$mods = 'AceCamera','FlightHUD','ViewDistance'
 foreach ($mod in $mods) {
     Copy-Item -LiteralPath "$PSScriptRoot\$mod\bin\Release\net48\$mod.dll" -Destination $release -Force
 }

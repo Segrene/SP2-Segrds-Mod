@@ -1,7 +1,21 @@
 # Testing
 
-FlightHUD and AceCamera passed a Fly Solo test together on SimplePlanes 2 0.7.10.102f (Windows x64, Steam) with BepInEx 5.4.23.5. Checks covered HUD readings, camera switching, profile settings and respawning.
+The three plugins passed a Fly Solo test together on SimplePlanes 2 0.7.10.102f (Windows x64, Steam) with BepInEx 5.4.23.5. This release has not been tested in multiplayer or VR.
 
-To repeat the automated checks, follow the build instructions in the [README](README.md) and run `.\build.ps1 -TestFlight` with the game closed. Use the default map and a flyable aircraft with the HUD and minimap enabled. Keep the game window visible.
+| Plugin | Checks passed |
+| --- | --- |
+| FlightHUD 0.2.0 | Flight instruments, map controls, waypoint progress and route reset |
+| AceCamera 0.2.0 | View switching, profile settings and horizon leveling |
+| ViewDistance 0.1.0 | Visibility and fog presets, restoring defaults and disabling the plugin |
 
-The script installs both plugins and starts a solo flight. The game may save preferences and play statistics. Multiplayer and VR compatibility remain unverified.
+## Run the automated checks
+
+Follow the [build instructions](README.md#build-from-source). Use the default map and a flyable aircraft with the HUD and minimap enabled. Close the game, then run this command from the repository root.
+
+```powershell
+.\build.ps1 -TestFlight
+```
+
+The script installs the plugins, launches a solo flight with your current aircraft and exits. Keep the game window visible. The game may save preferences and play statistics. Logs and screenshots stay in `_local\tests\`.
+
+The script checks route calculations. To check the map controls yourself, click **W** on the minimap, add two waypoints and select **Back to flight**. The HUD should show the route between them.

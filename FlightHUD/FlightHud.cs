@@ -19,7 +19,7 @@ using SgModUi;
 
 public partial class FlightHud : MonoBehaviour
 {
-    public const string Version = "0.1.3";
+    public const string Version = "0.2.0";
 
     // Settings (flighthud.cfg)
     class Settings
@@ -109,8 +109,17 @@ public partial class FlightHud : MonoBehaviour
         if (LoadConfig() && (fresh || cfgVersion != Version)) SaveConfig();   // Write any new keys to the config file.
     }
 
+    void OnEnable()
+    {
+        if (instance == this) routePass = StartCoroutine(RenderRoute());
+    }
+
     void OnDisable()
     {
+        if (routePass != null) StopCoroutine(routePass);
+        routePass = null;
+        ResetPlanner();
+        ReleaseTargetBoxes();
         ClearIncoming();
         blocker.Destroy();
         GameKeyboard.Release();
@@ -394,7 +403,8 @@ public partial class FlightHud : MonoBehaviour
         return !ReferenceEquals(u, null) ? u != null : true;
     }
 
-    static bool ScreenshotModeOrDialog() => FlightUIScript.UIHidden || GameUi.DialogOpen;
+    // SP2's F9 toggles Visible on the instance without setting UIHidden.
+    static bool FlightUiHidden => FlightUIScript.UIHidden || FlightSceneScript.Instance?.FlightUI?.Visible == false;
     static bool GameMenuOpen() => GameUi.MenuOpen;
 
     // Units
@@ -475,6 +485,7 @@ public partial class FlightHud : MonoBehaviour
 
         if (!InLevel())
         {
+            if (plannerScene != null || worldOpen || route.Points.Count > 0) ResetPlanner();
             if (ac != null || mapLevel != null) ClearMap();
             ClearIncoming();
             haveData = mapVisible = false;
@@ -484,7 +495,7 @@ public partial class FlightHud : MonoBehaviour
             return;
         }
         // Ignore shortcuts while typing or holding a modifier.
-        if (!Keys.Blocked())
+        if (!worldOpen && !Keys.Blocked())
         {
             if (Keys.Pressed(common.KeyHud)) { common.HudOn = !common.HudOn; Show(common.HudOn ? "HUD on" : "HUD off"); MarkDirty(); }
             if (Keys.Pressed(common.KeyMenu)) ToggleMenu();
@@ -503,6 +514,7 @@ public partial class FlightHud : MonoBehaviour
         UpdateUnits();
         if (haveData) UpdateWarnings();
         UpdateMap();
+        UpdatePlanner();
     }
 
     static bool InLevel() => GameUi.InLevel;
@@ -513,6 +525,7 @@ public partial class FlightHud : MonoBehaviour
         var current = FlightSceneScript.Instance.LocalPlayer?.Aircraft;
         if (!ReferenceEquals(current, ac))
         {
+            route.Restart();
             ClearIncoming();
             ac = current;
             lastTas = -1f;
@@ -670,7 +683,7 @@ public partial class FlightHud : MonoBehaviour
     {
         if (!common.HudOn || !haveData || cockpitT == null) return false;
         if (!cfg.Visible) return false;
-        if (cfg.HideWithUi && (ScreenshotModeOrDialog() || GameMenuOpen())) return false;
+        if (cfg.HideWithUi && (FlightUiHidden || GameUi.DialogOpen || GameMenuOpen())) return false;
         return true;
     }
 
@@ -695,9 +708,9 @@ public partial class FlightHud : MonoBehaviour
         return matTop != null;
     }
 
-    // Called by FlightHudGui.OnGUI at depth 10, behind the menu.
     internal void HudGUI()
     {
+        if (worldOpen) return;
         if (InLevel() && mapVisible && MapButtonsActive()) MapInput();
         if (Event.current.type != EventType.Repaint) return;
         if (!InLevel()) return;
@@ -708,16 +721,23 @@ public partial class FlightHud : MonoBehaviour
         FlushLabels();
     }
 
-    void BuildFrame()
+    void ClearFrame()
     {
-        builtFrame = Time.frameCount;
         mapVisible = false;
         farSegs.Clear();
         topSegs.Clear();
         lbls.Clear();
+        routeSegs.Clear();
+        routeLabels.Clear();
+    }
+
+    void BuildFrame()
+    {
+        builtFrame = Time.frameCount;
+        ClearFrame();
         if (mainCam == null || !HudVisible()) return;
         try { BuildHud(); }
-        catch (Exception e) { Debug.LogException(e); Show("draw error " + e.GetType().Name + ": " + e.Message); farSegs.Clear(); topSegs.Clear(); lbls.Clear(); }
+        catch (Exception e) { Debug.LogException(e); Show("draw error " + e.GetType().Name + ": " + e.Message); ClearFrame(); }
     }
 
     void BuildHud()
@@ -762,17 +782,21 @@ public partial class FlightHud : MonoBehaviour
         ClipFixedReadouts();
         if (cfg.Minimap) BuildMap(c);
 
-        if (cfg.Incoming) BuildIncoming();
-        BuildGameMarkers(c);
-        if (occludeLabels) ClipAircraft();
+        if (cfg.Incoming)
+        {
+            BuildIncoming();
+            if (ac.TargetingSystem != null) MirrorWarning(ac.TargetingSystem.CurrentWarningState);
+        }
+        if (occludeLabels) ClipAircraft(farSegs);
+        BuildRoute();
     }
 
     // Sample only the distant lines at HUD pixel resolution near the player.
     readonly List<Seg> clipped = new List<Seg>(2048);
-    void ClipAircraft()
+    void ClipAircraft(List<Seg> lines)
     {
         clipped.Clear();
-        foreach (var line in farSegs)
+        foreach (var line in lines)
         {
             if (Mathf.Max(line.A.x, line.B.x) < 0f || Mathf.Min(line.A.x, line.B.x) > W ||
                 Mathf.Max(line.A.y, line.B.y) < 0f || Mathf.Min(line.A.y, line.B.y) > H) continue;
@@ -794,8 +818,8 @@ public partial class FlightHud : MonoBehaviour
                 start = -1;
             }
         }
-        farSegs.Clear();
-        farSegs.AddRange(clipped);
+        lines.Clear();
+        lines.AddRange(clipped);
     }
 
     // Projection
@@ -1362,7 +1386,7 @@ public partial class FlightHud : MonoBehaviour
 
     readonly ModWindow win = new ModWindow(0x464855, "Flight HUD " + Version);
     readonly ScreenButton btn = new ScreenButton(1);   // Use button slot 1. ViewDistance occupies slot 0.
-    readonly PointerBlocker blocker = new PointerBlocker("FlightHud", 3);
+    readonly PointerBlocker blocker = new PointerBlocker("FlightHud", 4);
     Rect menuOpenRect, buttonRect;
     float drawnScale = 1f;
     static bool foldElements = false, foldFade = false, foldLayout = false, foldColor = true, foldWarn = false, foldAdvanced = false;
@@ -1399,6 +1423,18 @@ public partial class FlightHud : MonoBehaviour
         float s = UiScale;
         drawnScale = s;
         menuOpenRect = buttonRect = new Rect();
+        if (worldOpen)
+        {
+            // The aircraft can unload between Update and the last GUI repaint.
+            if (!InLevel() || ac == null || !haveData)
+            {
+                ClosePlanner();
+                return;
+            }
+            GUI.depth = -200;
+            DrawPlanner();
+            return;
+        }
         if (GameUi.HideModUi) return;
         DrawMenuGUI();
         toast.Draw(s);
@@ -1584,13 +1620,15 @@ public partial class FlightHud : MonoBehaviour
 
     void LateUpdate()
     {
+        UpdateTargetBoxes();
         blocker.Set(0, menuOpenRect.width > 0f, menuOpenRect, drawnScale);
         blocker.Set(1, buttonRect.width > 0f, buttonRect, drawnScale);
         blocker.Set(2, mapVisible && MapButtonsActive(), RangeBar(), 1f);
+        blocker.Set(3, worldOpen, new Rect(0, 0, Screen.width, Screen.height), 1f);
     }
 }
 
-// FlightHud.Awake adds this component to draw lines and labels behind the menu at GUI depth 10.
+// FlightHud.Awake adds this component to draw the flight instruments.
 public class FlightHudGui : MonoBehaviour
 {
     internal FlightHud Owner;

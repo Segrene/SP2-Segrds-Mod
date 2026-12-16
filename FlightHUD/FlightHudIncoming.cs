@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Assets.Scripts.Craft.Parts.Modifiers.Weapons;
 using Assets.Scripts.Flight;
 using Assets.Scripts.Flight.Combat;
-using Assets.Scripts.Flight.UI;
 using Assets.Scripts.Flight.WorldObjects.Combat;
 using UnityEngine;
 
@@ -30,7 +29,7 @@ public partial class FlightHud
         var ui = FlightSceneScript.Instance.FlightUI;
         // Screenshot mode toggles the instance's Visible property in SP2.
         // Never paint over the game's own text, even when UI scale differs.
-        if (ui == null || (ui.Visible && !FlightUIScript.UIHidden) || cfg.HideWithUi) return;
+        if (ui == null || !FlightUiHidden || cfg.HideWithUi) return;
         if (warningRect == null)
         {
             var widget = ui.RootWidget?.FindWidget("lock-warning-text");
