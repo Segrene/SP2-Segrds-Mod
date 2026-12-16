@@ -12,7 +12,7 @@ Three independent BepInEx plugins for the Windows Steam edition of SimplePlanes 
 
 | Plugin | Features | Default controls |
 | --- | --- | --- |
-| FlightHUD 0.2.0 | Flight instruments, a world map, 3D waypoint guidance and separate cockpit and external layouts | Click **HUD** for settings. Press `Numpad *` to show or hide the HUD. |
+| FlightHUD 0.2.1 | Flight instruments, a world map, 3D waypoint guidance and separate cockpit and external layouts | Click **HUD** for settings. Press `Numpad *` to show or hide the HUD. |
 | AceCamera 0.2.0 | A chase camera with Rigid, Dynamic and Velocity profiles and optional horizon leveling | Cycle views past **Chase View** or click **CAM**. Hold **N** to follow the selected object. |
 | ViewDistance 0.1.0 | Atmospheric fog density, distant cloud haze, building pop-in threshold, city/POI proximity range and camera far clip | Click **VD** for settings. |
 
@@ -45,7 +45,7 @@ Click **W** at the right end of the minimap scale. **A** selects automatic range
 2. Drag a numbered waypoint to move it. Select a row to center the map on that point. Enter the altitude in metres above sea level or use the 100 m buttons. Scroll the list to reach later points.
 3. Add a second point to draw the route. **Fit route** shows the aircraft and route together. **Back to flight** returns to the HUD.
 
-The cyan line passes through the points in order. Square gates measure 150 m per side and appear every 500 m. The aircraft hides guidance where it overlaps the airframe. Guidance stays visible over instruments and menus. The route follows the entered altitudes and can cross terrain.
+The cyan line passes through the points in order. Square gates measure 150 m per side and appear every 500 m. In first person, route lines, gates and waypoint labels appear in front of the cockpit. In external views, the aircraft hides guidance behind it. Guidance stays visible over instruments and menus. The route follows the entered altitudes and can cross terrain.
 
 Fly within 75 m of a numbered waypoint, including altitude, to mark it **PASSED** on the map. If you miss a waypoint, rejoin the route by flying forward through a later gate or into the next waypoint. The missed waypoint stays unmarked. Completed waypoints and the portion of each leg behind the last gate you crossed fade to gray.
 

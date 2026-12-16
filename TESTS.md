@@ -4,7 +4,7 @@ The three plugins passed a Fly Solo test together on SimplePlanes 2 0.7.10.102f 
 
 | Plugin | Checks passed |
 | --- | --- |
-| FlightHUD 0.2.0 | Flight instruments, map controls, waypoint progress and route reset |
+| FlightHUD 0.2.1 | Flight instruments, map controls, waypoint progress, route reset and guidance visibility across camera views |
 | AceCamera 0.2.0 | View switching, profile settings and horizon leveling |
 | ViewDistance 0.1.0 | Visibility and fog presets, restoring defaults and disabling the plugin |
 

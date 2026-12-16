@@ -12,6 +12,8 @@ public partial class FlightHud
     TextGenerator routeText;
     const float GateHalfSize = FlightRoute.HalfGate;
     bool routeVisible = true;
+    // Canopy colliders are solid even when the cockpit glass is transparent.
+    bool AircraftMasksRoute => !cockpitView && acRoot != null;
     static readonly Color RouteInk = new Color(0.32f, 0.94f, 1f, 0.94f);
     Color overlayInk;
     static readonly Color PassedInk = new Color(0.38f, 0.42f, 0.46f, 0.42f);
@@ -82,7 +84,7 @@ public partial class FlightHud
     // Test the actual on-screen text bounds, including edge-clamped labels.
     bool RouteLabelOccluded(Vector2 center, float half, float size)
     {
-        if (acRoot == null) return false;
+        if (!AircraftMasksRoute) return false;
         int steps = Mathf.Max(1, Mathf.CeilToInt(half * 4 / size));
         for (int i = 0; i <= steps; i++)
         {
@@ -204,9 +206,8 @@ public partial class FlightHud
                 Size = Mathf.RoundToInt(13 * S), Anchor = TextAnchor.MiddleCenter, C = ink
             });
         }
-        // Only the world-space guidance is behind the aircraft. Map symbols
-        // live in the minimap and must stay visible even over a wing.
-        if (acRoot != null) ClipAircraft(routeSegs);
+        // Only external views mask world guidance. Map symbols always stay visible.
+        if (AircraftMasksRoute) ClipAircraft(routeSegs);
         if (mapVisible) BuildMapRoute();
     }
 }

@@ -108,12 +108,15 @@ public sealed class SmokeTest : BaseUnityPlugin
         camera.SwitchToViewMode("Orbit View", false, false);
         yield return new WaitForSecondsRealtime(1);
         Require(next.Enabled == wasEnabled && camera.Controller.Name != AceCamera.ViewModeName, "Input not restored");
+        var routeMask = hud.GetType().GetProperty("AircraftMasksRoute", Fields);
+        Require((bool)routeMask.GetValue(hud), "Missing external route mask");
         var cockpit = views.Find(v => v is CockpitCameraController || v.IsFirstPerson);
         if (cockpit != null)
         {
             camera.SwitchToCamera(cockpit);
             yield return new WaitForSecondsRealtime(1);
             Require(Read<bool>(hud, "cockpitView"), "Cockpit profile");
+            Require(!(bool)routeMask.GetValue(hud), "Cockpit masks route guidance");
             Logger.LogInfo("Cockpit profile passed");
         }
         camera.SwitchToCamera(original);
