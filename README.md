@@ -2,7 +2,7 @@
 
 Three independent BepInEx plugins for the Windows Steam edition of SimplePlanes 2. Install any one or use them together.
 
-[**Latest release**](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest) · [Installation](#download-and-install) · [Test results](TESTS.md) · [SimplePlanes 1 mods](https://github.com/Segrene/SP1-Segrds-Mod)
+[**Latest release**](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest) · [Installation](#download-and-install) · [Testing](TESTS.md) · [SimplePlanes 1 mods](https://github.com/Segrene/SP1-Segrds-Mod)
 
 ![FlightHUD instruments and minimap in AceCamera during a banking turn over the ocean](docs/flight-hud-ace-camera.png)
 
@@ -89,7 +89,7 @@ The three plugin DLLs are written to `release\`. Use `-Install` to install all t
 
 Automated flight tests ran in Fly Solo on SimplePlanes 2 0.7.10.102f with BepInEx 5.4.23.5. VR remains untested. Game updates may change internal APIs.
 
-For development, `.\build.ps1 -TestFlight` installs the plugins, launches the game, runs the solo test with the current craft, and exits. Use the default map with the HUD and minimap enabled. The game may save preferences and play statistics. Local screenshots and logs go under `_local\tests\`. See [test results](TESTS.md).
+See [Testing](TESTS.md) for the checks performed and how to run them locally.
 
 ## License
 
