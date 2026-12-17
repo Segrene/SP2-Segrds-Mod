@@ -2,7 +2,7 @@
 
 Three independent BepInEx plugins for the Windows Steam edition of SimplePlanes 2. Install any one or use them together.
 
-[**Latest release**](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest) · [Installation](#download-and-install) · [Testing](TESTS.md) · [SimplePlanes 1 mods](https://github.com/Segrene/SP1-Segrds-Mod)
+[**Project page**](https://segrene.github.io/SP2-Segrds-Mod/) · [**Latest release**](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest) · [Installation](#download-and-install) · [Testing](TESTS.md) · [SimplePlanes 1 mods](https://github.com/Segrene/SP1-Segrds-Mod)
 
 ![FlightHUD instruments and minimap in AceCamera during a banking turn over the ocean](docs/flight-hud-ace-camera.png)
 
