@@ -105,6 +105,8 @@ public sealed class SmokeTest : BaseUnityPlugin
             Time.frameCount - Read<int>(hud, "builtFrame") <= 2 &&
             Read<Material>(hud, "matTop") != null && Read<bool>(hud, "mapVisible"), "HUD not drawn");
         Require(!float.IsNaN(camera.CameraTransform.position.x) && camera.MainCamera.fieldOfView > 0, "Camera pose");
+        var padlock = CheckPadlock(ace, player);
+        while (padlock.MoveNext()) yield return padlock.Current;
         camera.SwitchToViewMode("Orbit View", false, false);
         yield return new WaitForSecondsRealtime(1);
         Require(next.Enabled == wasEnabled && camera.Controller.Name != AceCamera.ViewModeName, "Input not restored");
@@ -299,6 +301,59 @@ public sealed class SmokeTest : BaseUnityPlugin
         yield return new WaitForSecondsRealtime(2);
         Logger.LogInfo("PASS: solo flight, views, HUD, ViewDistance, input restoration, exit");
         Application.Quit();
+    }
+
+    private IEnumerator CheckPadlock(AceCamera ace, FlightScenePlayer player)
+    {
+        var system = player.Aircraft.TargetingSystem;
+        var original = system.CurrentTarget;
+        var profile = (AceCameraProfile)typeof(AceCamera).GetProperty("ActiveProfile", Fields).GetValue(ace);
+        var saved = profile.Copy();
+        var toggle = typeof(AceCamera).GetField("targetHoldToggledOn", Fields);
+        var tracker = Read<PadlockTarget>(ace, "padlockTarget");
+        var marker = new GameObject("Padlock test");
+        marker.transform.position = player.Aircraft.MainCockpit.transform.position + Vector3.right * 500f;
+        var target = new Assets.Scripts.Flight.Combat.GroundTarget("Padlock test", marker.transform, system.TeamId);
+        var entry = system.AddTarget(target);
+        try
+        {
+            profile.TargetHoldEnabled = profile.TargetHoldToggle = true;
+            profile.TargetAfterDeath = 3f;
+            profile.TargetHoldSpeed = 10f;
+            system.CurrentTarget = target;
+            toggle.SetValue(ace, true);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Require(Read<AceCameraOutput>(ace, "lastOutput").PadlockActive, "Padlock acquisition");
+
+            target.MarkAsDead();
+            system.RemoveTarget(entry);
+            entry = null;
+            marker.transform.position += Vector3.up * 80f;
+            yield return new WaitForSecondsRealtime(0.6f);
+            Require(tracker.AfterDeath && Read<bool>(ace, "targetHoldToggledOn"), "Lost destroyed target");
+            var before = Read<AceCameraOutput>(ace, "lastOutput");
+            Require(before.PadlockActive && (before.CameraRotation * Vector3.forward).x > 0.95f,
+                "Camera turned away from wreck");
+            Destroy(marker);
+            yield return new WaitForSecondsRealtime(0.8f);
+            var after = Read<AceCameraOutput>(ace, "lastOutput");
+            Require(tracker.AfterDeath && after.PadlockActive &&
+                Vector3.Angle(before.CameraRotation * Vector3.forward, after.CameraRotation * Vector3.forward) < 3f,
+                "Camera lost direction after transform removal");
+            yield return new WaitForSecondsRealtime(2.2f);
+            Require(!tracker.AfterDeath, "Padlock delay did not expire");
+            if (system.CurrentTarget == null)
+                Require(!Read<bool>(ace, "targetHoldToggledOn"), "Toggle stayed latched without a target");
+            Logger.LogInfo("Padlock destruction, direction fallback and expiry passed");
+        }
+        finally
+        {
+            toggle.SetValue(ace, false);
+            profile.CopySettingsFrom(saved);
+            if (entry != null) system.RemoveTarget(entry);
+            if (marker != null) Destroy(marker);
+            if (original != null && !original.IsDead) system.CurrentTarget = original;
+        }
     }
 
     private static int CountLoadedProximity(FieldInfo fProxList)

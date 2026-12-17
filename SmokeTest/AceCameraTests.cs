@@ -1,3 +1,4 @@
+using Assets.Scripts.Flight.Combat;
 using System;
 using System.Collections.Generic;
 
@@ -30,6 +31,8 @@ public static class AceCameraTests
         Run("TargetKeyHoldTapHoldAndTabShiftPreservation", TestTargetKeyHoldTapHoldAndTabShiftPreservation);
         Run("RejectNonFiniteConfig", TestRejectNonFiniteConfig);
         Run("PadlockFrameContinuity", TestPadlockFrameContinuity);
+        Run("PadlockAfterDeath", TestPadlockAfterDeath);
+        Run("PadlockCancellation", TestPadlockCancellation);
         Run("VelocityTailSlideContinuity", TestVelocityTailSlideContinuity);
         Run("LevelHorizon", TestLevelHorizon);
 
@@ -119,6 +122,82 @@ public static class AceCameraTests
         CheckNear(profiles[0].BasePitch, 12.5f, 0.001f, "valid line after bad values");
         var output = new AceCameraSolver().Step(MakeBaseInput(profiles[0]));
         Check(IsFinite(output.CameraPosition) && IsFinite(output.CameraRotation), "invalid camera pose");
+    }
+
+    sealed class TestTarget : ITarget
+    {
+        public bool IsDead { get; set; }
+        public bool Removed;
+        public Vector3 Point;
+        public Vector3 Position => Removed ? throw new MissingReferenceException() : Point;
+        public Vector3 AngularVelocity => Vector3.zero;
+        public Vector3 Velocity => Vector3.zero;
+        public float MaxVisibleRange => 0f;
+        public TargetType TargetType => TargetType.Air;
+        public void Alert(bool locked, ITargetLockSource source, TrackedTarget trackedTarget) { }
+    }
+
+    static void TestPadlockAfterDeath()
+    {
+        var tracker = new PadlockTarget();
+        var first = new TestTarget { Point = Vector3.back * 500f };
+        var next = new TestTarget { Point = Vector3.forward * 500f };
+        var focus = Vector3.zero;
+        Vector3 pos;
+        Check(tracker.Resolve(first, focus, true, 3f, 0f, out pos), "live target");
+        first.IsDead = true;
+        first.Point += Vector3.right * 30f;
+        Check(tracker.Resolve(next, focus, true, 3f, 0.1f, out pos) && pos == first.Point,
+            "same-frame automatic selection stole the wreck");
+        Vector3 shift = Vector3.left * 5000f;
+        tracker.ApplyFloatingOriginShift(shift);
+        focus += shift;
+        first.Point += shift + Vector3.down * 15f;
+        Check(tracker.Resolve(null, focus, true, 3f, 0.1f, out pos) && pos == first.Point,
+            "wreck lost across origin shift");
+        Vector3 offset = pos - focus;
+        first.Removed = true;
+        focus += Vector3.right * 50f;
+        Check(tracker.Resolve(null, focus, true, 3f, 0.1f, out pos) && pos - focus == offset,
+            "missing transform must keep last world direction");
+        for (int i = 0; i < 100; i++)
+            Check(tracker.Resolve(next, focus, true, 3f, 0f, out pos) && tracker.AfterDeath, "paused timer advanced");
+        for (int i = 0; i < 26; i++)
+            Check(tracker.Resolve(next, focus, true, 3f, 0.1f, out pos) && pos - focus == offset, "expired early");
+        Check(tracker.Resolve(next, focus, true, 3f, 0.11f, out pos) && pos == next.Point && !tracker.AfterDeath,
+            "did not resume live selection");
+        next.IsDead = true;
+        Check(tracker.Resolve(null, focus, true, 0.5f, 0.1f, out pos), "lost last kill");
+        Check(!tracker.Resolve(null, focus, true, 0.5f, 0.4f, out pos), "no replacement should end tracking");
+        Check(!tracker.Resolve(next, focus, true, 3f, 0f, out pos), "dead target rearmed tracking");
+    }
+
+    static void TestPadlockCancellation()
+    {
+        var tracker = new PadlockTarget();
+        var focus = Vector3.zero;
+        var target = new TestTarget { Point = Vector3.right * 300f };
+        var next = new TestTarget { Point = Vector3.left * 300f };
+        Vector3 pos;
+        tracker.Resolve(target, focus, true, 3f, 0f, out pos);
+        Check(!tracker.Resolve(null, focus, true, 3f, 0f, out pos), "live deselection delayed");
+        tracker.Resolve(target, focus, true, 3f, 0f, out pos);
+        Check(tracker.Resolve(next, focus, true, 3f, 0f, out pos) && pos == next.Point, "live switch delayed");
+        next.IsDead = true;
+        Check(!tracker.Resolve(null, focus, true, 0f, 0f, out pos), "zero duration ignored");
+        tracker.Resolve(target, focus, true, 3f, 0f, out pos);
+        target.IsDead = true;
+        target.Point = Vector3.one * float.NaN;
+        Check(tracker.Resolve(null, focus, true, 3f, 0f, out pos) && pos == Vector3.right * 300f,
+            "invalid wreck position leaked");
+        Check(!tracker.Resolve(null, focus, false, 3f, 0f, out pos) && !tracker.AfterDeath, "release delayed");
+        Check(!tracker.Resolve(null, focus, true, 3f, 0f, out pos), "release left stale tracking");
+        next.IsDead = false;
+        tracker.Resolve(next, focus, true, 3f, 0f, out pos);
+        next.IsDead = true;
+        tracker.Resolve(null, focus, true, 3f, 0f, out pos);
+        tracker.Reset();
+        Check(!tracker.Resolve(null, focus, true, 3f, 0f, out pos), "view reset left stale tracking");
     }
 
     static void TestPadlockFrameContinuity()
@@ -235,6 +314,7 @@ public static class AceCameraTests
         ps[1].AoaLimit = 50f;
         ps[1].GFovMax = 11.5f;
         ps[1].TargetHoldToggle = true;
+        ps[1].TargetAfterDeath = 4.5f;
 
         ps[2].AoaBlend = 1.0f;
         ps[2].AoaLimit = 180f;
@@ -273,6 +353,7 @@ public static class AceCameraTests
         CheckNear(ps2[1].AoaLimit, 50f, 0.01f, "p2 aoalimit");
         CheckNear(ps2[1].GFovMax, 11.5f, 0.001f, "p2 gfov");
         Check(ps2[1].TargetHoldToggle && !ps2[0].TargetHoldToggle, "target hold toggle isolation");
+        Check(ps2[1].TargetAfterDeath == 4.5f && ps2[0].TargetAfterDeath == 3f, "after-death duration isolation");
         Check(ps2[2].Name == "Velocity", "p3 name");
         CheckNear(ps2[2].AoaBlend, 1.0f, 0.001f, "p3 aoablend");
         CheckNear(ps2[2].AoaLimit, 180f, 0.01f, "p3 aoalimit 180");
