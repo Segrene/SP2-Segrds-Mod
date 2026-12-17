@@ -386,7 +386,9 @@
       position: relative;
       overflow: hidden;
     }
-    .card-visual svg {
+    .card-visual { display: block; cursor: zoom-in; }
+    .card-visual:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
+    .card-visual img {
       width: 100%;
       height: 100%;
       display: block;
@@ -858,7 +860,7 @@
         <div class="telemetry" aria-label="Release metadata">
           <div class="metric">
             <span class="metric-label">Latest Release</span>
-            <span class="metric-val green">v0.2.1</span>
+            <span class="metric-val green">v0.3.1</span>
           </div>
           <div class="metric">
             <span class="metric-label">Tested Build</span>
@@ -903,58 +905,16 @@
     <section id="plugins">
       <div class="section-head">
         <h2>Plugins</h2>
-        <p class="section-sub">Each DLL works independently &mdash; install one or combine all three.</p>
+        <p class="section-sub">Install any combination of plugins. Select a preview to enlarge it.</p>
+        <button type="button" class="lightbox-close" id="togglePreviews" hidden>Play previews</button>
       </div>
 
       <div class="grid-3">
         <article class="card">
-          <div class="card-visual" aria-hidden="true">
-            <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="fh-bg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#0d1d2d"/>
-                  <stop offset="100%" stop-color="#070d14"/>
-                </linearGradient>
-              </defs>
-              <rect width="320" height="180" fill="url(#fh-bg)"/>
-              <!-- Heading tape -->
-              <line x1="88" y1="22" x2="232" y2="22" stroke="#4fe39a" stroke-width="1.2" opacity="0.85"/>
-              <path d="M104 22v-5M132 22v-4M160 22v-6M188 22v-4M216 22v-5" stroke="#4fe39a" stroke-width="1.2"/>
-              <rect x="147" y="25" width="26" height="13" rx="2" fill="none" stroke="#4fe39a" stroke-width="1.2"/>
-              <text x="160" y="34.5" text-anchor="middle" fill="#4fe39a" font-family="monospace" font-size="8.5">042</text>
-              <!-- Horizon & pitch ladder -->
-              <g transform="rotate(-11 160 92)" stroke="#4fe39a" stroke-width="1.2" fill="none" opacity="0.88">
-                <line x1="68" y1="92" x2="142" y2="92"/>
-                <line x1="178" y1="92" x2="252" y2="92"/>
-                <path d="M126 70h16v4M178 74v-4h16" opacity="0.7"/>
-                <path d="M126 114h16v-4M178 110v4h16" stroke-dasharray="3 2" opacity="0.6"/>
-              </g>
-              <!-- Cyan 3D Route & Square Gates -->
-              <path d="M160 132 Q178 104 202 82 T244 58" fill="none" stroke="#5fd7ff" stroke-width="1.6" stroke-dasharray="4 3"/>
-              <rect x="167" y="96" width="24" height="24" fill="rgba(95,215,255,0.08)" stroke="#5fd7ff" stroke-width="1.4"/>
-              <rect x="196" y="75" width="16" height="16" fill="rgba(95,215,255,0.06)" stroke="#5fd7ff" stroke-width="1.2" opacity="0.85"/>
-              <rect x="220" y="61" width="10" height="10" fill="none" stroke="#5fd7ff" stroke-width="1" opacity="0.65"/>
-              <!-- FPM reticle -->
-              <circle cx="160" cy="92" r="5" fill="none" stroke="#4fe39a" stroke-width="1.4"/>
-              <path d="M148 92h7M165 92h7M160 87v-5" stroke="#4fe39a" stroke-width="1.4"/>
-              <!-- Left speed box / Right alt box -->
-              <rect x="22" y="68" width="38" height="17" fill="rgba(79,227,154,0.08)" stroke="#4fe39a" stroke-width="1.1"/>
-              <text x="41" y="79.5" text-anchor="middle" fill="#4fe39a" font-family="monospace" font-size="8.5">1714</text>
-              <rect x="260" y="68" width="38" height="17" fill="rgba(79,227,154,0.08)" stroke="#4fe39a" stroke-width="1.1"/>
-              <text x="279" y="79.5" text-anchor="middle" fill="#4fe39a" font-family="monospace" font-size="8.5">2724</text>
-              <!-- F9 target box -->
-              <path d="M111 54h5M111 54v5M129 54h-5M129 54v5M111 72h5M111 72v-5M129 72h-5M129 72v-5" stroke="#ff6b72" stroke-width="1.4"/>
-              <text x="120" y="49" text-anchor="middle" fill="#ff6b72" font-family="monospace" font-size="7.5">TGT 1.9km</text>
-              <!-- Minimap box with W -->
-              <rect x="22" y="114" width="52" height="46" fill="#061117" stroke="#28465a" stroke-width="1.1"/>
-              <path d="M22 120v-6h6M74 120v-6h-6M22 154v6h6M74 154v6h-6" fill="none" stroke="#4fe39a" stroke-width="1.3"/>
-              <circle cx="48" cy="136" r="12" fill="none" stroke="#4fe39a" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.55"/>
-              <path d="M36 146 Q48 134 62 124" fill="none" stroke="#5fd7ff" stroke-width="1.2"/>
-              <polygon points="48,131 45,140 48,138 51,140" fill="#e8eef6"/>
-              <rect x="61" y="148" width="11" height="10" fill="rgba(95,215,255,0.22)" stroke="#5fd7ff" stroke-width="0.9"/>
-              <text x="66.5" y="156" text-anchor="middle" fill="#5fd7ff" font-family="monospace" font-size="7.5" font-weight="bold">W</text>
-            </svg>
-          </div>
+          <a class="card-visual" href="images/flighthud.webp" aria-label="Enlarge FlightHUD preview">
+            <img src="images/flighthud-still.webp" loading="lazy" decoding="async" width="800" height="450"
+                 alt="FlightHUD shows waypoint gates and a moving minimap during a banking turn over the ocean">
+          </a>
           <div class="card-body">
             <div class="card-head">
               <h3 class="card-title">FlightHUD</h3>
@@ -970,53 +930,16 @@
         </article>
 
         <article class="card">
-          <div class="card-visual" aria-hidden="true">
-            <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="ac-bg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#0f1d2e"/>
-                  <stop offset="62%" stop-color="#0c1724"/>
-                  <stop offset="100%" stop-color="#070d14"/>
-                </linearGradient>
-              </defs>
-              <rect width="320" height="180" fill="url(#ac-bg)"/>
-              <!-- Leveled Horizon Reference -->
-              <line x1="20" y1="96" x2="300" y2="96" stroke="#4fe39a" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.72"/>
-              <text x="22" y="89" text-anchor="start" fill="#4fe39a" font-family="monospace" font-size="8">HORIZON LEVEL 0&deg;</text>
-              <!-- Inertia follow arc -->
-              <path d="M56 146 Q116 122 158 96" fill="none" stroke="#5fd7ff" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.8"/>
-              <circle cx="56" cy="146" r="4" fill="#5fd7ff" opacity="0.85"/>
-              <text x="65" y="150" fill="#5fd7ff" font-family="monospace" font-size="8">CHASE RIG</text>
-              <!-- Banking aircraft silhouette (roll independent of leveled camera) -->
-              <g transform="translate(160 94) rotate(-26)">
-                <path d="M0 -24 L4 -6 L30 6 L30 11 L5 4 L3 17 L12 22 L12 26 L0 23 L-12 26 L-12 22 L-3 17 L-5 4 L-30 11 L-30 6 L-4 -6 Z"
-                      fill="#cfe4ff" stroke="#081018" stroke-width="1"/>
-                <!-- Roll indicator arc -->
-                <path d="M-38 0 A38 38 0 0 1 38 0" fill="none" stroke="#f4be5b" stroke-width="1" stroke-dasharray="2 3" opacity="0.65"/>
-              </g>
-              <!-- Target Hold padlock reticle -->
-              <g transform="translate(248 48)">
-                <circle cx="0" cy="0" r="13" fill="rgba(95,215,255,0.08)" stroke="#5fd7ff" stroke-width="1.2"/>
-                <path d="M-18 0h6M12 0h6M0 -18v6M0 12v6" stroke="#5fd7ff" stroke-width="1.2"/>
-                <text x="0" y="25" text-anchor="middle" fill="#5fd7ff" font-family="monospace" font-size="7.5">HOLD [N]</text>
-              </g>
-              <!-- Profile chips -->
-              <g font-family="monospace" font-size="7.5">
-                <rect x="20" y="18" width="44" height="15" rx="3" fill="#131f2e" stroke="#2c435c"/>
-                <text x="42" y="28" text-anchor="middle" fill="#93a7be">RIGID</text>
-                <rect x="69" y="18" width="52" height="15" rx="3" fill="rgba(79,227,154,0.14)" stroke="#4fe39a"/>
-                <text x="95" y="28" text-anchor="middle" fill="#4fe39a">DYNAMIC</text>
-                <rect x="126" y="18" width="56" height="15" rx="3" fill="#131f2e" stroke="#2c435c"/>
-                <text x="154" y="28" text-anchor="middle" fill="#93a7be">VELOCITY</text>
-              </g>
-            </svg>
-          </div>
+          <a class="card-visual" href="images/acecamera.webp" aria-label="Enlarge AceCamera preview">
+            <img src="images/acecamera-still.webp" loading="lazy" decoding="async" width="800" height="450"
+                 alt="AceCamera keeps a burning ship in view as the aircraft flies past">
+          </a>
           <div class="card-body">
             <div class="card-head">
               <h3 class="card-title">AceCamera</h3>
-              <span class="tag">v0.2.0 &middot; Camera</span>
+              <span class="tag">v0.3.1 &middot; Camera</span>
             </div>
-            <p>Fighter-style chase camera with Rigid, Dynamic, and Velocity profiles, optional per-profile Keep Horizon Level, per-profile controls &amp; UI settings, and Target Hold padlock.</p>
+            <p>Choose Rigid, Dynamic or Velocity chase profiles with optional horizon leveling. Target Hold keeps the wreck in view for three seconds after a kill, even if the game selects a new target.</p>
             <div class="ctrl-line">Cycle past <strong>Chase View</strong> / <strong>CAM</strong> &middot; hold <kbd>N</kbd> padlock</div>
             <div class="card-foot">
               <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/AceCamera.dll">AceCamera.dll</a>
@@ -1026,48 +949,10 @@
         </article>
 
         <article class="card">
-          <div class="card-visual" aria-hidden="true">
-            <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="vd-sky" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#0b1a2a"/>
-                  <stop offset="58%" stop-color="#17324b"/>
-                  <stop offset="100%" stop-color="#08121c"/>
-                </linearGradient>
-                <linearGradient id="vd-fog" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#5fd7ff" stop-opacity="0.04"/>
-                  <stop offset="65%" stop-color="#5fd7ff" stop-opacity="0.16"/>
-                  <stop offset="100%" stop-color="#4fe39a" stop-opacity="0.24"/>
-                </linearGradient>
-              </defs>
-              <rect width="320" height="180" fill="url(#vd-sky)"/>
-              <!-- Distant mountain & island layers -->
-              <path d="M0 112 L42 96 L88 106 L146 84 L208 101 L266 78 L320 96 L320 180 L0 180 Z" fill="#0d1e2e" opacity="0.85"/>
-              <path d="M0 128 L55 114 L118 122 L182 104 L250 118 L320 108 L320 180 L0 180 Z" fill="#091522"/>
-              <!-- City / POI silhouettes -->
-              <g fill="#4fe39a" opacity="0.55">
-                <rect x="172" y="96" width="4" height="12"/>
-                <rect x="178" y="91" width="5" height="17"/>
-                <rect x="185" y="99" width="4" height="9"/>
-                <rect x="242" y="88" width="4" height="16"/>
-                <rect x="248" y="83" width="5" height="21"/>
-              </g>
-              <!-- Visibility band overlay -->
-              <rect x="20" y="138" width="280" height="24" rx="5" fill="url(#vd-fog)" stroke="#29425a"/>
-              <!-- Vanilla 100% marker -->
-              <line x1="158" y1="54" x2="158" y2="162" stroke="#f4be5b" stroke-width="1.2" stroke-dasharray="3 3"/>
-              <text x="152" y="64" text-anchor="end" fill="#f4be5b" font-family="monospace" font-size="8">VANILLA 100%</text>
-              <!-- Optimal 150% marker -->
-              <line x1="262" y1="36" x2="262" y2="162" stroke="#4fe39a" stroke-width="1.4"/>
-              <text x="256" y="46" text-anchor="end" fill="#4fe39a" font-family="monospace" font-size="8">OPTIMAL 150%</text>
-              <!-- Fog readout -->
-              <rect x="20" y="18" width="128" height="26" rx="4" fill="rgba(8,14,22,0.72)" stroke="#29425a"/>
-              <text x="28" y="29" fill="#93a7be" font-family="monospace" font-size="7.5">VISIBILITY  150%</text>
-              <text x="28" y="39" fill="#5fd7ff" font-family="monospace" font-size="7.5">FOG RANGE  1000%</text>
-              <!-- Bottom labels -->
-              <text x="30" y="153" fill="#93a7be" font-family="monospace" font-size="7.5">FAR CLIP &middot; BUILDINGS &middot; CITY/POI</text>
-            </svg>
-          </div>
+          <a class="card-visual" href="images/viewdistance.webp" aria-label="Enlarge ViewDistance preview">
+            <img src="images/viewdistance-still.webp" loading="lazy" decoding="async" width="800" height="450"
+                 alt="ViewDistance reveals distant islands, mountain ridges and cloud layers across the ocean">
+          </a>
           <div class="card-body">
             <div class="card-head">
               <h3 class="card-title">ViewDistance</h3>
@@ -1147,7 +1032,8 @@
                 <li>Each profile stores its own horizon leveling, controls, shortcuts, menu scale, and button settings.</li>
                 <li>Applying a motion preset preserves your personal controls, leveling, and UI preferences.</li>
                 <li>Existing global preferences migrate automatically to each profile on upgrade.</li>
-                <li>Hold <kbd>N</kbd> for smooth <strong>Target Hold</strong> padlock on the selected object.</li>
+                <li>Hold <kbd>N</kbd> to follow a target. Under <strong>Target Hold (Padlock) &rarr; After kill</strong>, set the delay from 0 (off) to 10 seconds.</li>
+                <li>Air tracking filters sudden jumps from detached parts. If the wreck disappears, the camera holds its last direction.</li>
               </ul>
             </div>
           </div>
@@ -1355,13 +1241,46 @@
         });
       });
 
-      // Hero image lightbox
+      // The static frames also serve visitors who prefer reduced motion.
       var dlg = document.getElementById('lightbox');
       var openBtn = document.getElementById('openLightbox');
       var heroMedia = document.getElementById('heroMedia');
       var closeBtn = document.getElementById('closeLightbox');
+      var cards = document.querySelectorAll('.card-visual');
+      var motion = document.getElementById('togglePreviews');
+      var playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function updatePreviews() {
+        cards.forEach(function (card) {
+          card.querySelector('img').src = playing ? card.href : card.href.replace('.webp', '-still.webp');
+        });
+        motion.textContent = playing ? 'Stop previews' : 'Play previews';
+      }
+      motion.hidden = false;
+      motion.addEventListener('click', function () {
+        playing = !playing;
+        updatePreviews();
+      });
+      updatePreviews();
+
+      var heading = dlg.querySelector('.lightbox-head span');
+      var heroTitle = heading.textContent;
+      function showImage(img, title) {
+        heading.textContent = title;
+        dlg.setAttribute('aria-label', title);
+        var enlarged = dlg.querySelector('img');
+        enlarged.alt = img.alt;
+        enlarged.src = img.src;
+        dlg.showModal();
+      }
+      cards.forEach(function (card) {
+        card.addEventListener('click', function (event) {
+          if (!dlg.showModal || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          showImage(card.querySelector('img'), card.closest('article').querySelector('h3').textContent);
+        });
+      });
       function openDialog() {
-        if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+        if (dlg && typeof dlg.showModal === 'function') showImage(heroMedia.querySelector('img'), heroTitle);
         else window.open('flight-hud-ace-camera.png', '_blank', 'noopener');
       }
       if (openBtn) openBtn.addEventListener('click', openDialog);
