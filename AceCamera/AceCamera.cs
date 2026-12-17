@@ -17,7 +17,7 @@ using SgModUi;
 
 public class AceCamera : MonoBehaviour
 {
-    public const string Version = "0.3.0";
+    public const string Version = "0.3.1";
     public const string ViewModeName = "Ace Camera";
     const int TerrainLayerMask = 1048576; // 1 << 20 (same as InteractiveCameraController.ForceCameraAboveTerrain)
     const BindingFlags AnyInst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -801,7 +801,7 @@ public class AceCamera : MonoBehaviour
 
         bool hasTarget = padlockTarget.Resolve(selected, craftPos + panOffset,
             ActiveProfile.TargetHoldEnabled && targetHoldReq, ActiveProfile.TargetAfterDeath,
-            paused ? 0f : wallDt, out var targetPos);
+            paused ? 0f : wallDt, simDt, out var targetPos);
         if (!hasTarget) targetHoldToggledOn = false;
         lastTargetName = padlockTarget.AfterDeath ? "Destroyed" : hasTarget ? selected.TargetType.ToString() : "";
 

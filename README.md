@@ -13,7 +13,7 @@ Three independent BepInEx plugins for the Windows Steam edition of SimplePlanes 
 | Plugin | Features | Default controls |
 | --- | --- | --- |
 | FlightHUD 0.2.1 | Flight instruments, a world map, 3D waypoint guidance and separate cockpit and external layouts | Click **HUD** for settings. Press `Numpad *` to show or hide the HUD. |
-| AceCamera 0.3.0 | A chase camera with Rigid, Dynamic and Velocity profiles and optional horizon leveling | Cycle views past **Chase View** or click **CAM**. Hold **N** to follow the selected object. |
+| AceCamera 0.3.1 | A chase camera with Rigid, Dynamic and Velocity profiles and optional horizon leveling | Cycle views past **Chase View** or click **CAM**. Hold **N** to follow the selected object. |
 | ViewDistance 0.1.0 | Atmospheric fog density, distant cloud haze, building pop-in threshold, city/POI proximity range and camera far clip | Click **VD** for settings. |
 
 Press **Insert** to toggle the on-screen mod buttons. Drag the buttons to reposition them. If another plugin uses Insert, change `key_button` in each configuration file.
@@ -54,6 +54,8 @@ Fly within 75 m of a numbered waypoint, including altitude, to mark it **PASSED*
 ## Track a target after destruction
 
 Keep holding **N** or leave Toggle on to follow a destroyed target for 3 seconds. If the wreck disappears, the camera holds its last direction. It then follows the current selection or returns to chase and clears the toggle if no target remains. Release Hold, turn off Toggle or cycle targets to end the delay early.
+
+For aircraft, the camera estimates the wreck's path from its last flight velocity and gravity. It uses nearby position updates but ignores sudden jumps from detached parts.
 
 Set **CAM → Target Hold (Padlock) → After kill** per profile from 0 (off) to 10 seconds. This affects only the camera. Weapon selection can change immediately.
 

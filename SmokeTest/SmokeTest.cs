@@ -345,6 +345,28 @@ public sealed class SmokeTest : BaseUnityPlugin
             if (system.CurrentTarget == null)
                 Require(!Read<bool>(ace, "targetHoldToggledOn"), "Toggle stayed latched without a target");
             Logger.LogInfo("Padlock destruction, direction fallback and expiry passed");
+
+            marker = new GameObject("Air padlock test");
+            marker.transform.position = player.Aircraft.MainCockpit.transform.position + Vector3.right * 300f;
+            var body = marker.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            var air = new Assets.Scripts.Flight.Combat.BodyTarget("Air padlock test", body, system.TeamId);
+            entry = system.AddTarget(air);
+            system.CurrentTarget = air;
+            toggle.SetValue(ace, true);
+            yield return new WaitForSecondsRealtime(0.8f);
+            before = Read<AceCameraOutput>(ace, "lastOutput");
+            Require(before.PadlockActive && !tracker.AfterDeath, "Air padlock acquisition");
+            marker.SetActive(false);
+            system.RemoveTarget(entry);
+            entry = null;
+            marker.transform.position += Vector3.up * 80f;
+            yield return new WaitForSecondsRealtime(0.6f);
+            after = Read<AceCameraOutput>(ace, "lastOutput");
+            Require(tracker.AfterDeath && after.PadlockActive &&
+                Vector3.Angle(before.CameraRotation * Vector3.forward, after.CameraRotation * Vector3.forward) < 3f,
+                "Camera followed an ejected air target anchor");
+            Logger.LogInfo("Air padlock rejected an 80 m upward jump");
         }
         finally
         {
