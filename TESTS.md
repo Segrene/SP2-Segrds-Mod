@@ -1,25 +1,26 @@
 # Testing
 
-The three plugins passed a Fly Solo test together on SimplePlanes 2 0.7.10.102f (Windows x64, Steam) with BepInEx 5.4.23.5. This release has not been tested in multiplayer.
+The three plugins passed the automated Fly Solo checks together on SimplePlanes 2 **0.7.10.102f** for Windows x64 (Steam), with BepInEx **5.4.23.5**. This run covered desktop single-player only.
 
-| Plugin | Checks passed |
+| Plugin | What the checks cover |
 | --- | --- |
-| FlightHUD 0.2.1 | Flight instruments, map controls, waypoint progress, route reset and guidance visibility across camera views |
-| AceCamera 0.3.1 | View switching, profile settings, horizon leveling and padlock after target destruction |
-| ViewDistance 0.1.0 | Visibility and fog presets, restoring defaults and disabling the plugin |
+| FlightHUD 0.2.1 | Flight data, minimap rendering, waypoint progress, route reset and cockpit versus external guidance |
+| AceCamera 0.3.1 | Camera switching, profiles, horizon leveling, padlock after target destruction and input restoration |
+| ViewDistance 0.1.0 | Visibility and fog presets, respawning, disabling the plugin and restoring defaults |
 
-## Run the automated checks
+## Run the checks
 
-Follow the [build instructions](README.md#build-from-source). Use the default map and a flyable aircraft with the HUD and minimap enabled. Close the game, then run this command from the repository root.
+Use the [build prerequisites](README.md#build-from-source). Select a flyable aircraft on the default map, enable Ace Camera, the HUD and the minimap, then close the game. Run this command from the repository root.
 
 ```powershell
 .\build.ps1 -TestFlight
 ```
 
-The script installs the plugins, launches a solo flight with your current aircraft and exits. Keep the game window visible. The game may save preferences and play statistics. Logs and screenshots stay in `_local\tests\`.
+The script installs all three plugins and temporarily adds `SP2Smoke.dll`. It starts Fly Solo with the selected aircraft and exits after the checks. Keep the game window visible. The game may save preferences and play statistics.
 
-The padlock check adds a temporary ground target, turns on Toggle, marks the target dead and removes it from the targeting system. It checks the camera direction before and after deleting the target object, then verifies that the three-second delay expires. Separate tests cover immediate automatic target selection, manual cancellation and floating origin shifts.
+Look for `Flight test passed` in PowerShell. Logs and screenshots are in `_local\tests\`. If the run is interrupted, close the game and remove any remaining `SP2Smoke.dll` from `BepInEx\plugins\` before playing.
 
-The air target check moves a synthetic target 80 m upward after destruction at a range of 300 m. The camera should turn less than 3 degrees during the next 0.6 seconds. This simulates a detached part. A separate test checks a moving aircraft at three physics update rates.
+## Coverage and manual checks
 
-The script checks route calculations. To check the map controls yourself, click **W** on the minimap, add two waypoints and select **Back to flight**. The HUD should show the route between them.
+- **Route planning** — The automated checks cover route calculations. To check the controls, click **W** on the minimap, add two waypoints at least 1 km apart and select **Back to flight**. Look for a cyan line and square gates in both camera views.
+- **Padlock** — The automated checks simulate target destruction and a detached part. To check a real breakup, hold `N` through a kill. With default settings, the camera should stay on the wreck or hold its last direction for about 3 seconds.

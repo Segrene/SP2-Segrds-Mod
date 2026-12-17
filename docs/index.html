@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SP2-Segrds-Mod — SimplePlanes 2 Mods</title>
+  <title>SimplePlanes 2 Mods · FlightHUD, AceCamera &amp; ViewDistance</title>
   <meta name="description" content="FlightHUD, AceCamera, and ViewDistance — three independent BepInEx 5 plugins for the Windows Steam edition of SimplePlanes 2.">
-  <meta property="og:title" content="SP2-Segrds-Mod — SimplePlanes 2 Mods">
+  <meta property="og:title" content="SimplePlanes 2 Mods · FlightHUD, AceCamera &amp; ViewDistance">
   <meta property="og:description" content="FlightHUD, AceCamera, and ViewDistance for SimplePlanes 2 on Windows (BepInEx 5 Mono).">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://segrene.github.io/SP2-Segrds-Mod/">
@@ -21,7 +21,7 @@
       --border-hi: #324a67;
       --text: #e8eef6;
       --muted: #93a7be;
-      --subtle: #6b8099;
+      --subtle: #8ea4bf;
       --accent: #4fe39a;
       --accent-soft: rgba(79, 227, 154, 0.12);
       --accent-glow: rgba(79, 227, 154, 0.28);
@@ -35,6 +35,8 @@
 
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    [hidden] { display: none; }
 
     body {
       margin: 0;
@@ -193,14 +195,14 @@
       transform: translateY(-1px);
     }
     .btn.primary {
-      background: var(--accent-soft);
+      background: var(--accent);
       border-color: var(--accent);
-      color: var(--accent);
+      color: #081b16;
       box-shadow: 0 0 0 1px rgba(79, 227, 154, 0.12), 0 8px 22px -12px var(--accent-glow);
     }
     .btn.primary:hover {
-      background: rgba(79, 227, 154, 0.19);
-      color: #c8ffe3;
+      background: #89f7bf;
+      color: #081b16;
     }
     .btn.sm {
       padding: 6px 11px;
@@ -323,21 +325,10 @@
     .bracket.tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; }
     .bracket.bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; }
     .bracket.br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; }
-    .showcase-caption {
-      padding: 10px 14px;
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--muted);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-    }
 
     /* Section headings */
     section {
-      scroll-margin-top: 70px;
+      scroll-margin-top: 76px;
     }
     .section-head {
       display: flex;
@@ -358,6 +349,8 @@
       color: var(--muted);
       margin: 0;
     }
+
+    .install-note { margin-top: 12px; }
 
     /* Plugin cards */
     .grid-3 {
@@ -380,14 +373,26 @@
       transform: translateY(-2px);
     }
     .card-visual {
+      display: block;
+      cursor: zoom-in;
       aspect-ratio: 16 / 9;
       background: radial-gradient(circle at 50% 45%, #112031 0%, #080d14 100%);
       border-bottom: 1px solid var(--border);
       position: relative;
       overflow: hidden;
     }
-    .card-visual { display: block; cursor: zoom-in; }
     .card-visual:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
+    .card-visual::after {
+      content: "⤢";
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      padding: 0 7px;
+      border-radius: 5px;
+      background: rgba(6, 12, 20, 0.78);
+      color: white;
+      font-size: 17px;
+    }
     .card-visual img {
       width: 100%;
       height: 100%;
@@ -401,6 +406,7 @@
       flex: 1;
     }
     .card-head {
+      flex-wrap: wrap;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -436,15 +442,8 @@
       font-size: 14px;
       color: var(--muted);
     }
-    .ctrl-line {
-      font-size: 12.5px;
-      color: var(--muted);
-      padding: 8px 10px;
-      background: var(--bg-elev);
-      border: 1px solid rgba(35, 51, 71, 0.75);
-      border-radius: 7px;
-    }
     .card-foot {
+      flex-wrap: wrap;
       margin-top: auto;
       padding-top: 6px;
       display: flex;
@@ -459,21 +458,6 @@
     }
     .card-foot a.secondary { color: var(--cyan); }
     .card-foot a:hover { text-decoration: underline; }
-
-    /* Shared control strip */
-    .strip {
-      margin-top: 14px;
-      padding: 13px 16px;
-      background: rgba(19, 27, 37, 0.85);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 13.5px;
-      color: var(--muted);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 18px;
-      align-items: center;
-    }
 
     /* Keycaps & inline code */
     kbd {
@@ -555,8 +539,8 @@
     }
     .tab-panel {
       padding: 20px 22px;
+      scroll-margin-top: 150px;
     }
-    .tab-panel[hidden] { display: none; }
     .tab-grid {
       display: grid;
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
@@ -652,20 +636,6 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-    }
-
-    .callout {
-      margin-top: 14px;
-      padding: 12px 15px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--cyan);
-      background: rgba(15, 22, 32, 0.85);
-      color: var(--muted);
-      font-size: 13.5px;
-    }
-    .callout.warn {
-      border-left-color: var(--amber);
     }
 
     /* Controls table */
@@ -799,6 +769,12 @@
       font-size: 13px;
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
+      .card:hover, .btn:hover { transform: none; }
+    }
+
     /* Responsive */
     @media (max-width: 900px) {
       .hero-top { grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -806,16 +782,30 @@
       .tab-grid { grid-template-columns: minmax(0, 1fr); }
       .grid-2 { grid-template-columns: minmax(0, 1fr); }
     }
-    @media (max-width: 600px) {
-      .topbar-inner { flex-direction: column; align-items: flex-start; gap: 8px; }
-      .nav { gap: 10px 14px; }
+    @media (max-width: 760px) {
+      .topbar { position: static; }
+      .tab-panel { scroll-margin-top: 185px; }
+      .topbar-inner { position: relative; flex-direction: column; align-items: flex-start; gap: 14px; }
+      .nav .nav-sister { position: absolute; top: 9px; right: 16px; }
+      section { scroll-margin-top: 12px; }
+      .metric-val { white-space: normal; }
+      .eyebrow { font-size: 11px; letter-spacing: 0.04em; }
+      .box { padding: 16px; }
+      .nav { gap: 8px 12px; width: 100%; justify-content: space-between; }
       .wrap { padding: 24px 16px 56px; }
       .showcase-bar { flex-direction: column; align-items: flex-start; gap: 6px; }
       .tab-list { flex-direction: column; }
+      .tab-btn { min-width: 0; text-align: left; }
       .tab-btn { flex: 0 0 auto; justify-content: space-between; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; padding: 11px 14px; }
       .tab-btn[aria-selected="true"] { border-bottom-color: var(--border); border-left-color: var(--accent); }
       .tab-panel { padding: 16px; }
       .ctrl-table td:first-child { white-space: normal; width: 38%; }
+    }
+    @media (max-width: 430px) {
+      .links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .links .btn { justify-content: center; padding: 9px 8px; }
+      .links .primary { grid-column: 1 / -1; }
+      .nav a { font-size: 13px; }
     }
   </style>
   <noscript>
@@ -834,8 +824,8 @@
       </a>
       <div class="nav">
         <a href="#plugins">Plugins</a>
-        <a href="#highlights">Highlights</a>
         <a href="#install">Install</a>
+        <a href="#highlights">Guides</a>
         <a href="#settings">Controls</a>
         <a href="#build">Build</a>
         <a class="nav-sister" href="https://segrene.github.io/SP1-Segrds-Mod/">SP1 Mods &#8599;</a>
@@ -847,14 +837,13 @@
     <header class="hero">
       <div class="hero-top">
         <div>
-          <p class="eyebrow">SimplePlanes 2 &middot; Windows x64 Steam &middot; BepInEx 5 Mono</p>
-          <h1>SP2-Segrds-Mod</h1>
-          <p class="lead">Three independent BepInEx plugins for the Windows Steam edition of <strong>SimplePlanes 2</strong>. Install any single plugin or fly all three together.</p>
+          <p class="eyebrow">Windows x64 &middot; Steam &middot; BepInEx 5 Mono</p>
+          <h1>SimplePlanes 2 Mods</h1>
+          <p class="lead">Plan a route, keep a target in view and see farther across the map. Install any of the three plugins or use them together.</p>
           <div class="links">
-            <a class="btn primary" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest">Download Latest Release</a>
-            <a class="btn" href="https://github.com/Segrene/SP2-Segrds-Mod">GitHub Repository</a>
-            <a class="btn" href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/TESTS.md">Test Report</a>
-            <a class="btn" href="https://segrene.github.io/SP1-Segrds-Mod/">SimplePlanes 1 Mods</a>
+            <a class="btn primary" href="#install">Download &amp; install</a>
+            <a class="btn" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest">Release notes</a>
+            <a class="btn" href="https://github.com/Segrene/SP2-Segrds-Mod">GitHub</a>
           </div>
         </div>
         <div class="telemetry" aria-label="Release metadata">
@@ -872,7 +861,7 @@
           </div>
           <div class="metric">
             <span class="metric-label">License</span>
-            <span class="metric-val">MIT (3 Plugins)</span>
+            <span class="metric-val">MIT</span>
           </div>
         </div>
       </div>
@@ -881,10 +870,10 @@
         <div class="showcase-bar">
           <div class="showcase-bar-left">
             <span class="live-pip" aria-hidden="true"></span>
-            <span>IN-FLIGHT CAPTURE &middot; FLIGHTHUD + ACECAMERA</span>
+            <span>FLIGHTHUD + ACECAMERA</span>
           </div>
           <div class="showcase-actions">
-            <button type="button" id="openLightbox">Zoom Preview</button>
+            <button type="button" id="openLightbox">Enlarge</button>
             <a href="flight-hud-ace-camera.png" target="_blank" rel="noopener">Open 4K PNG</a>
           </div>
         </div>
@@ -895,17 +884,12 @@
           <span class="bracket br" aria-hidden="true"></span>
           <img src="images/flight-hud-ace-camera.jpg" width="3840" height="2160" fetchpriority="high" alt="FlightHUD instruments and terrain minimap in AceCamera during a banking turn over the ocean">
         </div>
-        <figcaption class="showcase-caption">
-          <span>FlightHUD instruments, threat warnings, target box and terrain minimap in AceCamera during a banking turn over the ocean.</span>
-          <span>Click image to inspect full frame</span>
-        </figcaption>
       </figure>
     </header>
 
     <section id="plugins">
       <div class="section-head">
         <h2>Plugins</h2>
-        <p class="section-sub">Install any combination of plugins. Select a preview to enlarge it.</p>
         <button type="button" class="lightbox-close" id="togglePreviews" hidden>Play previews</button>
       </div>
 
@@ -920,10 +904,10 @@
               <h3 class="card-title">FlightHUD</h3>
               <span class="tag green">v0.2.1 &middot; Flight</span>
             </div>
-            <p>Configurable flight instruments, terrain minimap, full-screen World Map route planner with 3D waypoint gates, separate cockpit and external layouts, and F9 target-box retention.</p>
-            <div class="ctrl-line">Click <strong>HUD</strong> &middot; <kbd>Numpad *</kbd> toggle &middot; <kbd>W</kbd> route map</div>
+            <p>Fly through 3D waypoint gates with a terrain minimap and flight instruments. Set up separate HUD layouts for cockpit and external views.</p>
             <div class="card-foot">
               <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/FlightHUD.dll">FlightHUD.dll</a>
+              <a class="secondary" href="#panel-route">Guide</a>
               <a class="secondary" href="https://github.com/Segrene/SP2-Segrds-Mod/tree/main/FlightHUD">Source</a>
             </div>
           </div>
@@ -939,10 +923,10 @@
               <h3 class="card-title">AceCamera</h3>
               <span class="tag">v0.3.1 &middot; Camera</span>
             </div>
-            <p>Choose Rigid, Dynamic or Velocity chase profiles with optional horizon leveling. Target Hold keeps the wreck in view for three seconds after a kill, even if the game selects a new target.</p>
-            <div class="ctrl-line">Cycle past <strong>Chase View</strong> / <strong>CAM</strong> &middot; hold <kbd>N</kbd> padlock</div>
+            <p>Choose a chase profile, keep the horizon level and track a target. Padlock can follow the wreck for a few seconds after a kill.</p>
             <div class="card-foot">
               <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/AceCamera.dll">AceCamera.dll</a>
+              <a class="secondary" href="#panel-horizon">Guide</a>
               <a class="secondary" href="https://github.com/Segrene/SP2-Segrds-Mod/tree/main/AceCamera">Source</a>
             </div>
           </div>
@@ -958,143 +942,37 @@
               <h3 class="card-title">ViewDistance</h3>
               <span class="tag amber">v0.1.0 &middot; Visuals</span>
             </div>
-            <p>Scales camera far clip, building pop-in threshold, city/POI proximity range, atmospheric fog density, and distant cloud haze &mdash; with Vanilla and Optimal presets.</p>
-            <div class="ctrl-line">Click <strong>VD</strong> in flight &middot; starts at <code>100%</code> defaults</div>
+            <p>See buildings and landmarks from farther away. Adjust fog and cloud haze separately from the camera’s draw distance.</p>
             <div class="card-foot">
               <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/ViewDistance.dll">ViewDistance.dll</a>
+              <a class="secondary" href="#panel-vd">Guide</a>
               <a class="secondary" href="https://github.com/Segrene/SP2-Segrds-Mod/tree/main/ViewDistance">Source</a>
             </div>
           </div>
         </article>
       </div>
-
-      <div class="strip">
-        <span><strong>Shared controls:</strong> Press <kbd>Insert</kbd> to toggle on-screen mod buttons (drag to reposition; change <code>key_button</code> in each <code>.cfg</code> if another mod uses Insert).</span>
-        <span><strong>F9 UI hide:</strong> FlightHUD retains click-through target boxes with team colors, distance, and lock progress when stock UI is hidden.</span>
-      </div>
-    </section>
-
-    <section id="highlights">
-      <div class="section-head">
-        <h2>Feature Highlights</h2>
-        <p class="section-sub">Key capabilities added across the three plugins.</p>
-      </div>
-
-      <div class="tabs-shell">
-        <div class="tab-list" role="tablist" aria-label="Plugin highlights">
-          <button class="tab-btn" role="tab" id="tab-route" aria-selected="true" aria-controls="panel-route" type="button">
-            <span>World Map &amp; 3D Route</span>
-            <span class="tab-badge">FlightHUD</span>
-          </button>
-          <button class="tab-btn" role="tab" id="tab-horizon" aria-selected="false" aria-controls="panel-horizon" type="button">
-            <span>Profiles &amp; Horizon Level</span>
-            <span class="tab-badge">AceCamera</span>
-          </button>
-          <button class="tab-btn" role="tab" id="tab-vd" aria-selected="false" aria-controls="panel-vd" type="button">
-            <span>View Distance &amp; Fog</span>
-            <span class="tab-badge">ViewDistance</span>
-          </button>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="panel-route" aria-labelledby="tab-route">
-          <div class="tab-grid">
-            <div>
-              <h3>Plan a route without pausing the flight</h3>
-              <p>Click <strong>W</strong> at the right end of the minimap scale (<strong>A</strong> selects automatic range) to open the north-up full-screen World Map while flight continues.</p>
-              <ol class="steps">
-                <li>Click the map to place a waypoint, or choose <strong>Add aircraft position</strong> to start from your current location. Drag open space to pan and scroll to zoom around the cursor.</li>
-                <li>Drag any numbered waypoint to move it, or select a list row to center on it. Set altitude in metres above sea level directly or with the <strong>100 m</strong> step buttons.</li>
-                <li>Add a second point to draw the cyan route. Use <strong>Fit route</strong> to frame aircraft and plan together, then return via <strong>Back to flight</strong>.</li>
-              </ol>
-            </div>
-            <div class="spec-box">
-              <h4>3D Guidance Behavior</h4>
-              <ul class="spec-list">
-                <li><strong>Square gates:</strong> 150 m per side, spaced every 500 m along the cyan route curve.</li>
-                <li><strong>Cockpit &amp; external views:</strong> Visible in front of cockpit glass in first person; occluded behind the aircraft in external views.</li>
-                <li><strong>Progress tracking:</strong> Fly within 75 m (including altitude) to mark a waypoint <strong>PASSED</strong>; completed legs fade to gray. Rejoin later gates or waypoints if one is missed.</li>
-                <li><strong>Route controls:</strong> Toggle display with <strong>HUD route</strong>, restart with <strong>Reset progress</strong> (or respawn), up to <strong>64 waypoints</strong> per flight.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="panel-horizon" aria-labelledby="tab-horizon" hidden>
-          <div class="tab-grid">
-            <div>
-              <h3>Keep the horizon level &mdash; per profile</h3>
-              <p>Open <strong>CAM</strong>, select a profile (<strong>Rigid</strong>, <strong>Dynamic</strong>, or <strong>Velocity</strong>), and toggle <strong>Camera &rarr; Keep Horizon Level</strong> beneath the presets.</p>
-              <p>Leveling removes camera roll while preserving your viewing direction and starts off on new installations. The master switch at the top enables Ace Camera across all profiles.</p>
-            </div>
-            <div class="spec-box">
-              <h4>Per-Profile Isolation</h4>
-              <ul class="spec-list">
-                <li>Each profile stores its own horizon leveling, controls, shortcuts, menu scale, and button settings.</li>
-                <li>Applying a motion preset preserves your personal controls, leveling, and UI preferences.</li>
-                <li>Existing global preferences migrate automatically to each profile on upgrade.</li>
-                <li>Hold <kbd>N</kbd> to follow a target. Under <strong>Target Hold (Padlock) &rarr; After kill</strong>, set the delay from 0 (off) to 10 seconds.</li>
-                <li>Air tracking filters sudden jumps from detached parts. If the wreck disappears, the camera holds its last direction.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="panel-vd" aria-labelledby="tab-vd" hidden>
-          <div class="tab-grid">
-            <div>
-              <h3>Independent visibility and atmospheric fog</h3>
-              <p>ViewDistance starts at <code>100%</code> (exact game defaults) until you change a slider or apply a preset. Click <strong>VD</strong> during flight to tune visibility and fog independently.</p>
-              <p><strong>Visibility</strong> adjusts camera far clip, building pop-in distance, and loading range for cities and landmarks. Higher percentages can increase memory usage and lower frame rate.</p>
-            </div>
-            <div class="spec-box">
-              <h4>Presets &amp; Safety Guards</h4>
-              <ul class="spec-list">
-                <li><strong>Vanilla:</strong> Restores stock draw distance and atmospheric fog.</li>
-                <li><strong>Optimal:</strong> Sets visibility to <code>150%</code> and fog visibility to <code>1000%</code> (one tenth of the usual fog density).</li>
-                <li><strong>Fog mode:</strong> Follow visibility (<strong>Same</strong>) or tune separately &mdash; try <strong>Same</strong> at <code>50%</code> visibility to soften distant ocean edges.</li>
-                <li><strong>Guards:</strong> Terrain loading never drops below default range, host-only scenery keeps its original range, and LOD bias adjustment is off by default.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <section id="install">
       <div class="section-head">
-        <h2>Download and Install</h2>
-        <p class="section-sub">Close SimplePlanes 2 first. In Steam, open <strong>Manage &rarr; Browse local files</strong> to locate <code>SimplePlanes 2.exe</code>.</p>
+        <h2>Download and install</h2>
+        <p class="section-sub">Close the game. In Steam, open <strong>Manage &rarr; Browse local files</strong> to find <code>SimplePlanes 2.exe</code>.</p>
       </div>
 
       <div class="grid-2">
         <div class="box featured">
-          <h3>
-            <span>Fresh Windows x64 Steam Install</span>
-            <span class="tag green">Recommended</span>
-          </h3>
-          <p>Download the <strong>Windows x64 Starter ZIP</strong> from the latest release. It bundles all three plugins together with <strong>BepInEx 5.4.23.5</strong> and required third-party notices.</p>
-          <ul>
-            <li>Extract the archive directly beside <code>SimplePlanes 2.exe</code> so the <code>BepInEx\</code> folder and <code>winhttp.dll</code> sit next to the executable.</li>
-            <li>To skip any plugin, delete its DLL from <code>BepInEx\plugins\</code> before launching.</li>
-            <li>Start a flight &mdash; the mod buttons appear on the left edge by default.</li>
-          </ul>
+          <h3>First install <span class="tag green">Windows x64</span></h3>
+          <p>The starter ZIP includes BepInEx 5.4.23.5 and all three plugins. If you already use another loader, check compatibility first.</p>
+          <p>Extract the ZIP beside <code>SimplePlanes 2.exe</code>. The <code>BepInEx</code> folder and <code>winhttp.dll</code> should appear next to the executable.</p>
           <div class="box-actions">
-            <a class="btn primary sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest">Download Starter ZIP</a>
-            <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
+            <a class="btn primary sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/download/v0.3.1/SP2-Segrds-Mod-v0.3.1-win-x64.zip">Starter ZIP · v0.3.1</a>
+            <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/SHA256SUMS.txt">Checksums</a>
           </div>
         </div>
-
         <div class="box">
-          <h3>
-            <span>Existing BepInEx 5 Mono x64 / Upgrade</span>
-            <span class="tag">Individual DLLs</span>
-          </h3>
-          <p>Already running BepInEx 5 Mono x64, or updating from an earlier release? Grab only the plugin DLLs you want.</p>
-          <ul>
-            <li>Place the downloaded DLLs into <code>BepInEx\plugins\</code>.</li>
-            <li>Replace only the matching files and keep a single copy of each plugin.</li>
-            <li>GitHub's automatic source archives are for developers, not in-game installation.</li>
-          </ul>
+          <h3>Install or update plugins <span class="tag">BepInEx 5 Mono x64</span></h3>
+          <p>Download the DLLs you want and place them in <code>BepInEx\plugins\</code>. Replace older copies of those files.</p>
+          <p>Keep one copy of each plugin. To skip a plugin from the starter ZIP, remove its DLL before launching the game.</p>
           <div class="box-actions">
             <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/FlightHUD.dll">FlightHUD.dll</a>
             <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/AceCamera.dll">AceCamera.dll</a>
@@ -1102,106 +980,150 @@
           </div>
         </div>
       </div>
+      <p class="section-sub install-note">Start a flight and look for the plugin buttons on the left. Press <kbd>Insert</kbd> if they’re hidden.</p>
+    </section>
 
-      <div class="callout warn">
-        <strong>Multiplayer &amp; loader note:</strong> If you already use another mod loader, check compatibility before extracting the starter ZIP. Earlier versions worked in limited multiplayer testing, while the current release has been verified in Fly Solo only. Check server rules before using these plugins online, and ask the host if rules are unclear.
+    <section id="highlights">
+      <div class="section-head">
+        <h2>Flight guides</h2>
+      </div>
+
+      <div class="tabs-shell">
+        <div class="tab-list" role="tablist" aria-label="Plugin highlights">
+          <button class="tab-btn" role="tab" id="tab-route" aria-selected="true" aria-controls="panel-route" type="button">
+            <span>Routes and waypoints</span>
+            <span class="tab-badge">FlightHUD</span>
+          </button>
+          <button class="tab-btn" role="tab" id="tab-horizon" aria-selected="false" aria-controls="panel-horizon" type="button">
+            <span>Profiles and padlock</span>
+            <span class="tab-badge">AceCamera</span>
+          </button>
+          <button class="tab-btn" role="tab" id="tab-vd" aria-selected="false" aria-controls="panel-vd" type="button">
+            <span>Distance and fog</span>
+            <span class="tab-badge">ViewDistance</span>
+          </button>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-route" aria-labelledby="tab-route" tabindex="0">
+          <div class="tab-grid">
+            <div>
+              <h3>Plan a route</h3>
+              <p>Click <strong>W</strong> on the minimap to open the north-up map. Flight continues while you plan.</p>
+              <ol class="steps">
+                <li>Click the map or choose <strong>Add aircraft position</strong>. Add a second point to draw the route. Drag to pan and scroll to zoom.</li>
+                <li>Drag a waypoint to move it. Set its altitude in metres above sea level. Check terrain along the route, especially between waypoints.</li>
+                <li>Select <strong>Fit route</strong> to review the full path, then <strong>Back to flight</strong>. Each flight supports up to 64 waypoints.</li>
+              </ol>
+            </div>
+            <div class="spec-box">
+              <h4>Follow the cyan line</h4>
+              <ul class="spec-list">
+                <li>Gates are 150 m wide and spaced 500 m apart. They appear over the cockpit. In external views, your aircraft can block them.</li>
+                <li>Pass within 75 m of a waypoint, including altitude. If you miss one, fly forward through a later gate to rejoin. Missed points stay unmarked.</li>
+                <li><strong>HUD route</strong> hides guidance while tracking continues. <strong>Reset progress</strong> and respawning keep the plan. Leaving the flight clears it.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-horizon" aria-labelledby="tab-horizon" tabindex="0" hidden>
+          <div class="tab-grid">
+            <div>
+              <h3>Set up the chase camera</h3>
+              <p>Select <strong>CAM &rarr; Switch to Ace Camera</strong> or cycle views past <strong>Chase View</strong>.</p>
+              <p>Try <strong>Rigid</strong> for a tight chase, <strong>Dynamic</strong> for smoother turns or <strong>Velocity</strong> to follow the flight path.</p>
+              <p>To remove camera roll, turn on <strong>Camera &rarr; Keep Horizon Level</strong>. Each profile saves its own leveling, controls and menu preferences. Applying a preset preserves them.</p>
+            </div>
+            <div class="spec-box">
+              <h4>Target Hold (Padlock)</h4>
+              <ul class="spec-list">
+                <li>Hold <kbd>N</kbd> to follow the selected target. In <strong>Toggle</strong> mode, press once to start and again to stop.</li>
+                <li><strong>After kill</strong> keeps the wreck in view for 3 seconds by default. Set it from 0 (off) to 10 seconds per profile. Weapon selection can change immediately.</li>
+                <li>The camera filters sudden jumps from detached parts. If the wreck disappears, it holds its last direction. Release the key, toggle off or cycle targets to leave early.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-vd" aria-labelledby="tab-vd" tabindex="0" hidden>
+          <div class="tab-grid">
+            <div>
+              <h3>Adjust visibility and fog</h3>
+              <p>Open <strong>VD</strong> in flight. Visibility starts at 100%. Raising it draws more distant buildings and loads cities and landmarks farther away. This can reduce frame rate and use more memory.</p>
+              <p>Fog has its own range. Higher percentages mean lighter fog. Choose <strong>Same</strong> to follow visibility or <strong>Off</strong> to clear the fog.</p>
+            </div>
+            <div class="spec-box">
+              <h4>Presets</h4>
+              <ul class="spec-list">
+                <li><strong>Vanilla</strong> restores the game’s draw distance and fog.</li>
+                <li><strong>Optimal</strong> sets visibility to 150% and fog range to 1000%, reducing fog density to one tenth of the default.</li>
+                <li>Terrain loading stays at or above the default range. Scenery loaded only by the host keeps its original range.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
     <section id="settings">
       <div class="section-head">
-        <h2>Controls, Settings and Removal</h2>
-        <p class="section-sub">Default keybinds, config paths, and clean uninstallation.</p>
+        <h2>Controls and settings</h2>
       </div>
-
       <div class="grid-2">
         <div class="box">
-          <h3>Quick Controls</h3>
+          <h3>Default controls</h3>
           <table class="ctrl-table">
-            <thead>
-              <tr>
-                <th>Input</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Input</th><th>Action</th></tr></thead>
             <tbody>
-              <tr>
-                <td><kbd>Insert</kbd></td>
-                <td>Show or hide the on-screen mod buttons (drag buttons to reposition; rebind via <code>key_button</code>).</td>
-              </tr>
-              <tr>
-                <td><strong>HUD</strong> &middot; <kbd>Numpad *</kbd></td>
-                <td>Open FlightHUD settings, or toggle flight instruments on and off.</td>
-              </tr>
-              <tr>
-                <td><kbd>W</kbd> on minimap</td>
-                <td>Open the full-screen World Map route planner (<strong>A</strong> toggles auto range).</td>
-              </tr>
-              <tr>
-                <td><kbd>F9</kbd></td>
-                <td>Hide stock flight UI while FlightHUD optionally keeps target boxes visible.</td>
-              </tr>
-              <tr>
-                <td><strong>CAM</strong> &middot; <kbd>N</kbd></td>
-                <td>Switch to Ace Camera (or cycle past Chase View); hold <kbd>N</kbd> for Target Hold.</td>
-              </tr>
-              <tr>
-                <td><strong>VD</strong></td>
-                <td>Open ViewDistance settings for visibility, fog, and Vanilla / Optimal presets.</td>
-              </tr>
+              <tr><td><kbd>Insert</kbd></td><td>Show or hide the mod buttons. Drag a button to move it.</td></tr>
+              <tr><td><strong>HUD</strong> &middot; <strong>CAM</strong> &middot; <strong>VD</strong></td><td>Open the corresponding plugin menu.</td></tr>
+              <tr><td><kbd>Numpad *</kbd></td><td>Show or hide FlightHUD.</td></tr>
+              <tr><td>Minimap</td><td>Click <strong>W</strong> for the world map or <strong>A</strong> for automatic range.</td></tr>
+              <tr><td><kbd>F9</kbd></td><td>Hide the game UI. FlightHUD can keep target boxes visible.</td></tr>
+              <tr><td><kbd>N</kbd></td><td>Hold to track a target in Ace Camera.</td></tr>
             </tbody>
           </table>
+          <p>For clean screenshots with <kbd>F9</kbd>, enable <strong>Hide in screenshot mode / game menu</strong> in FlightHUD. To hide just the target boxes, turn off <strong>Show game markers with UI hidden</strong>.</p>
         </div>
-
         <div class="box">
-          <h3>Settings &amp; Uninstall</h3>
-          <p>Configuration files are written under <code>%USERPROFILE%\AppData\LocalLow\Jundroo\SimplePlanes 2\</code>:</p>
+          <h3>Configuration files</h3>
+          <p>Open <code>%USERPROFILE%\AppData\LocalLow\Jundroo\SimplePlanes 2\</code> in File Explorer.</p>
           <ul>
             <li><code>FlightHUD\flighthud.cfg</code></li>
             <li><code>AceCamera\acecamera.cfg</code></li>
             <li><code>ViewDistance\viewdistance.cfg</code></li>
           </ul>
-          <p><strong>To uninstall:</strong> close SimplePlanes 2 and delete the corresponding plugin DLL from <code>BepInEx\plugins\</code>. Keep BepInEx installed if other plugins depend on it.</p>
-          <p>Removing <code>AceCamera.dll</code> while Ace Camera is active falls back to Chase View on the tested desktop build; reinstalling can restore Ace Camera if the saved preference is unchanged.</p>
+          <p>If <kbd>Insert</kbd> conflicts with another shortcut, change <code>key_button</code> in each configuration file.</p>
+          <p>To remove a plugin, close the game and delete its DLL from <code>BepInEx\plugins\</code>. This keeps your settings.</p>
         </div>
       </div>
     </section>
 
     <section id="build">
       <div class="section-head">
-        <h2>Build from Source and Testing</h2>
-        <p class="section-sub">Reproducible local builds without redistributing game or loader binaries.</p>
+        <h2>Build from source</h2>
+        <a class="section-sub" href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/README.md#build-from-source">Build options &rarr;</a>
       </div>
-
       <div class="box">
-        <p><strong>Prerequisites:</strong> Windows Steam installation of SimplePlanes 2, PowerShell, <strong>.NET SDK 9</strong>, and the <strong>.NET Framework 4.8 targeting pack</strong>. Game and loader assemblies are local build references only.</p>
+        <p>Install the Windows Steam game, PowerShell, .NET SDK 9 and the .NET Framework 4.8 targeting pack. Run the following from the repository root to build the DLLs in <code>release\</code>.</p>
         <div class="code-wrap">
-          <button class="copy-btn" type="button" id="copyBuild">Copy</button>
-<pre><code id="buildCode"># Build all three plugin DLLs into release\ (downloads &amp; verifies BepInEx 5.4.23.5 on first setup)
-.\build.ps1
-
-# Custom Steam install path and install into the game (pass -LoaderZip for offline builds)
-.\build.ps1 -GameRoot 'D:\SteamLibrary\steamapps\common\SimplePlanes 2' -Install
-
-# Run the automated Fly Solo smoke tests (logs and screenshots saved in _local\tests\)
-.\build.ps1 -TestFlight</code></pre>
+          <button class="copy-btn" type="button" id="copyBuild" aria-live="polite" hidden>Copy</button>
+<pre><code id="buildCode">.\build.ps1</code></pre>
         </div>
-        <div class="callout" style="margin-top:6px;">
-          <strong>Compatibility &amp; automated checks:</strong> Passed Fly Solo testing together on <strong>SimplePlanes 2 0.7.10.102f</strong> (Windows x64, Steam) with <strong>BepInEx 5.4.23.5</strong>. VR remains untested, and future game updates may change internal APIs. Keep the development test plugin (<code>SP2Smoke.dll</code>) out of regular gameplay installs. See <a href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/TESTS.md">TESTS.md</a> for full details.
-        </div>
+        <p>The script downloads and verifies BepInEx on first setup. See the <a href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/TESTS.md">Fly Solo checks</a> for test instructions and coverage.</p>
       </div>
     </section>
 
     <footer>
-      <p><strong>AI disclosure:</strong> All three plugins contain AI-generated code, and AI helped write the documentation. Bugs and inaccuracies may remain. Please report issues on <a href="https://github.com/Segrene/SP2-Segrds-Mod/issues">GitHub Issues</a>.</p>
-      <p>Released under the <a href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/LICENSE">MIT License</a> (embedded inside each plugin DLL). These are unofficial mods; Jundroo, LLC does not sponsor or endorse them and is not affiliated with this project. Starter ZIP releases include separate third-party license notices for BepInEx and its dependencies, including UnityDoorstop 4.5.0 (LGPL-2.1) and its corresponding source archive. Game files are not included.</p>
+      <p>Tested in Fly Solo. Check server rules before joining a multiplayer session.</p>
+      <p>Unofficial plugins under the <a href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/LICENSE">MIT License</a>. The starter ZIP includes third-party notices and the UnityDoorstop source archive.</p>
+      <p>All three plugins contain AI-generated code. AI also helped write the documentation.</p>
       <div class="footer-links">
         <a href="https://github.com/Segrene/SP2-Segrds-Mod">GitHub Repository</a>
         <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest">Releases</a>
         <a href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/TESTS.md">Testing</a>
         <a href="https://github.com/Segrene/SP2-Segrds-Mod/issues">Issues</a>
         <a href="https://segrene.github.io/SP1-Segrds-Mod/">SimplePlanes 1 Project Page</a>
-        <a href="https://github.com/Segrene/SP1-Segrds-Mod">SimplePlanes 1 Repository</a>
       </div>
     </footer>
   </main>
@@ -1228,7 +1150,10 @@
         panels.forEach(function (p) {
           p.hidden = p.id !== tab.getAttribute('aria-controls');
         });
-        if (focus) tab.focus();
+        if (focus) {
+          tab.focus();
+          history.replaceState(null, '', '#' + tab.getAttribute('aria-controls'));
+        }
       }
       tabs.forEach(function (tab, idx) {
         tab.tabIndex = idx === 0 ? 0 : -1;
@@ -1241,6 +1166,18 @@
         });
       });
 
+      // Open the right guide when following a card or README link.
+      function openGuide() {
+        var tab = tabs.find(function (t) {
+          return '#' + t.getAttribute('aria-controls') === location.hash;
+        });
+        if (!tab) return;
+        activateTab(tab, false);
+        document.getElementById('highlights').scrollIntoView();
+      }
+      window.addEventListener('hashchange', openGuide);
+      openGuide();
+
       // The static frames also serve visitors who prefer reduced motion.
       var dlg = document.getElementById('lightbox');
       var openBtn = document.getElementById('openLightbox');
@@ -1248,12 +1185,19 @@
       var closeBtn = document.getElementById('closeLightbox');
       var cards = document.querySelectorAll('.card-visual');
       var motion = document.getElementById('togglePreviews');
-      var playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var playing = !motionPreference.matches;
       function updatePreviews() {
         cards.forEach(function (card) {
           card.querySelector('img').src = playing ? card.href : card.href.replace('.webp', '-still.webp');
         });
         motion.textContent = playing ? 'Stop previews' : 'Play previews';
+      }
+      if (motionPreference.addEventListener) {
+        motionPreference.addEventListener('change', function () {
+          playing = !motionPreference.matches;
+          updatePreviews();
+        });
       }
       motion.hidden = false;
       motion.addEventListener('click', function () {
@@ -1297,13 +1241,21 @@
         });
       }
 
-      // Copy build commands
+      // Copy only the command that builds the DLLs.
       var copyBtn = document.getElementById('copyBuild');
       var buildCode = document.getElementById('buildCode');
       if (copyBtn && buildCode && navigator.clipboard) {
+        copyBtn.hidden = false;
         copyBtn.addEventListener('click', function () {
           navigator.clipboard.writeText(buildCode.textContent).then(function () {
             copyBtn.textContent = 'Copied';
+          }, function () {
+            var range = document.createRange();
+            range.selectNodeContents(buildCode);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            copyBtn.textContent = 'Ctrl+C';
+          }).then(function () {
             setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600);
           });
         });
