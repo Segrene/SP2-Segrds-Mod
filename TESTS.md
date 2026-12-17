@@ -1,6 +1,6 @@
 # Testing
 
-The three plugins passed a Fly Solo test together on SimplePlanes 2 0.7.10.102f (Windows x64, Steam) with BepInEx 5.4.23.5. This release has not been tested in multiplayer or VR.
+The three plugins passed a Fly Solo test together on SimplePlanes 2 0.7.10.102f (Windows x64, Steam) with BepInEx 5.4.23.5. This release has not been tested in multiplayer.
 
 | Plugin | Checks passed |
 | --- | --- |
