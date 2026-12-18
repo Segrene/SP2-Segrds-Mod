@@ -5,6 +5,7 @@ Plan a route with **FlightHUD**, follow a target with **AceCamera** or adjust fo
 [**Previews and controls**](https://segrene.github.io/SP2-Segrds-Mod/#plugins) · [Releases](https://github.com/Segrene/SP2-Segrds-Mod/releases/latest) · [Tests](TESTS.md) · [SimplePlanes 1 mods](https://github.com/Segrene/SP1-Segrds-Mod)
 
 [![FlightHUD and AceCamera in a banking turn over the ocean](docs/images/flight-hud-ace-camera.jpg)](docs/flight-hud-ace-camera.png)
+> 폭풍이 다가오고 있다
 
 ## Download and install
 
