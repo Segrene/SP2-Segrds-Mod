@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SimplePlanes 2 Mods · FlightHUD, AceCamera &amp; ViewDistance</title>
-  <meta name="description" content="FlightHUD, AceCamera, and ViewDistance — three independent BepInEx 5 plugins for the Windows Steam edition of SimplePlanes 2.">
-  <meta property="og:title" content="SimplePlanes 2 Mods · FlightHUD, AceCamera &amp; ViewDistance">
-  <meta property="og:description" content="FlightHUD, AceCamera, and ViewDistance for SimplePlanes 2 on Windows (BepInEx 5 Mono).">
+  <title>SimplePlanes 2 Mods · FlightHUD, AceCamera, ViewDistance &amp; WutheringWinds</title>
+  <meta name="description" content="Watch a scripted flight through a thunderstorm with FlightHUD, AceCamera, ViewDistance and WutheringWinds for SimplePlanes 2 on Windows.">
+  <meta property="og:title" content="SimplePlanes 2 Mods · FlightHUD, AceCamera, ViewDistance &amp; WutheringWinds">
+  <meta property="og:description" content="Watch the Super Wasp fly between storm cells in the WutheringWinds Tempest preset.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://segrene.github.io/SP2-Segrds-Mod/">
-  <meta property="og:image" content="https://segrene.github.io/SP2-Segrds-Mod/images/flight-hud-ace-camera.jpg">
+  <meta property="og:image" content="https://segrene.github.io/SP2-Segrds-Mod/images/storm-flight.jpg">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1016'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%234fe39a' stroke-width='2'/%3E%3Cpath d='M16 4v5M16 23v5M4 16h5M23 16h5' stroke='%234fe39a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
   <style>
     :root {
@@ -299,32 +299,28 @@
     .showcase-actions a:hover {
       text-decoration: underline;
     }
-    .showcase-media {
-      position: relative;
-      cursor: zoom-in;
+    .showcase img, .storm-preview video {
       display: block;
-      background: #05080c;
-    }
-    .showcase-media img {
       width: 100%;
       height: auto;
       aspect-ratio: 16 / 9;
-      object-fit: cover;
-      display: block;
     }
-    /* Subtle HUD corner brackets over hero screenshot */
-    .bracket {
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      border-color: rgba(79, 227, 154, 0.72);
-      border-style: solid;
-      pointer-events: none;
+    .showcase img { cursor: zoom-in; }
+    .card.storm-preview {
+      margin-top: 20px;
+      scroll-margin-top: 78px;
+      display: grid;
+      grid-template-columns: 60% 1fr;
+      align-items: center;
     }
-    .bracket.tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; }
-    .bracket.tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; }
-    .bracket.bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; }
-    .bracket.br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; }
+    .storm-preview video { background: #05080c; }
+    .storm-preview .card-body { min-width: 0; padding: 22px; }
+    .storm-preview .tag { white-space: normal; }
+    .storm-preview .card-foot { margin-top: 4px; }
+    @media (max-width: 900px) {
+      .card.storm-preview { grid-template-columns: minmax(0, 1fr); }
+      .storm-preview .card-body { padding: 16px 17px 17px; }
+    }
 
     /* Section headings */
     section {
@@ -354,6 +350,7 @@
 
     /* Plugin cards */
     .grid-3 {
+      margin-top: 16px;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
@@ -782,6 +779,9 @@
       .tab-grid { grid-template-columns: minmax(0, 1fr); }
       .grid-2 { grid-template-columns: minmax(0, 1fr); }
     }
+    @media (min-width: 761px) and (max-width: 1100px) {
+      .tab-btn { flex-basis: 50%; }
+    }
     @media (max-width: 760px) {
       .topbar { position: static; }
       .tab-panel { scroll-margin-top: 185px; }
@@ -839,21 +839,20 @@
         <div>
           <p class="eyebrow">Windows x64 &middot; Steam &middot; BepInEx 5 Mono</p>
           <h1>SimplePlanes 2 Mods</h1>
-          <p class="lead">Plan a route, keep a target in view and see farther across the map. Install any of the three plugins or use them together.</p>
+          <p class="lead">Plot a course between moving storms, keep the horizon level through a bank and see farther across the islands.</p>
           <div class="links">
             <a class="btn primary" href="#install">Download &amp; install</a>
-            <a class="btn" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest">Release notes</a>
             <a class="btn" href="https://github.com/Segrene/SP2-Segrds-Mod">GitHub</a>
           </div>
         </div>
         <div class="telemetry" aria-label="Release metadata">
           <div class="metric">
             <span class="metric-label">Latest Release</span>
-            <span class="metric-val green">v0.3.1</span>
+            <a class="metric-val green" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest" aria-label="Release notes for v0.5.0">v0.5.0</a>
           </div>
           <div class="metric">
             <span class="metric-label">Tested Build</span>
-            <span class="metric-val cyan">SP2 0.7.10.102f</span>
+            <span class="metric-val cyan">SP2 0.7.11.104</span>
           </div>
           <div class="metric">
             <span class="metric-label">Mod Loader</span>
@@ -870,28 +869,45 @@
         <div class="showcase-bar">
           <div class="showcase-bar-left">
             <span class="live-pip" aria-hidden="true"></span>
-            <span>FLIGHTHUD + ACECAMERA</span>
+            <span>FLY SOLO &middot; FOUR MODS</span>
           </div>
           <div class="showcase-actions">
             <button type="button" id="openLightbox">Enlarge</button>
-            <a href="flight-hud-ace-camera.png" target="_blank" rel="noopener">Open 4K PNG</a>
+            <a href="storm-flight.png" target="_blank" rel="noopener">Open 4K PNG</a>
           </div>
         </div>
-        <div class="showcase-media" id="heroMedia" role="button" tabindex="0" aria-label="Enlarge in-flight screenshot">
-          <span class="bracket tl" aria-hidden="true"></span>
-          <span class="bracket tr" aria-hidden="true"></span>
-          <span class="bracket bl" aria-hidden="true"></span>
-          <span class="bracket br" aria-hidden="true"></span>
-          <img src="images/flight-hud-ace-camera.jpg" width="3840" height="2160" fetchpriority="high" alt="FlightHUD instruments and terrain minimap in AceCamera during a banking turn over the ocean">
-        </div>
+        <img id="heroMedia" src="images/storm-flight.jpg" width="1920" height="1080" fetchpriority="high"
+             alt="AceCamera follows a banking jet as lightning strikes off the coast. FlightHUD shows WutheringWinds storm cells and ViewDistance reveals the snowy ridge.">
       </figure>
     </header>
 
     <section id="plugins">
       <div class="section-head">
         <h2>Plugins</h2>
-        <button type="button" class="lightbox-close" id="togglePreviews" hidden>Play previews</button>
+        <button type="button" class="lightbox-close" id="togglePreviews" hidden>Play animations</button>
       </div>
+
+      <article class="card storm-preview" id="wutheringwinds">
+        <video controls playsinline preload="none" width="1280" height="720" poster="images/tempest.jpg"
+               aria-label="Super Wasp flying through Tempest. Contains lightning flashes." aria-describedby="stormCaption">
+          <source src="media/flight-preview.mp4" type="video/mp4">
+          <a href="media/flight-preview.mp4">Watch the Tempest flight (MP4)</a>
+        </video>
+        <div class="card-body">
+          <div class="card-head">
+            <h3 class="card-title">WutheringWinds</h3>
+            <span class="tag green">v0.5.0 &middot; Weather</span>
+          </div>
+          <p id="stormCaption">Two seconds in, the Super Wasp breaks through the clouds at over 1,500 km/h. Follow the gap between storm cells on FlightHUD’s radar as AceCamera keeps the horizon level.</p>
+          <p>Tempest with turbulence off &middot; 10 s &middot; Scripted Fly Solo flight with in-game audio and lightning flashes.</p>
+          <p>Choose from 16 weather presets. Gusts buffet the wings, rain beads on the canopy and lightning can interrupt a missile lock.</p>
+          <div class="card-foot">
+            <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/WutheringWinds.dll">WutheringWinds.dll</a>
+            <a class="secondary" href="#panel-weather">Guide</a>
+            <a class="secondary" href="https://github.com/Segrene/SP2-Segrds-Mod/tree/main/WutheringWinds">Source</a>
+          </div>
+        </div>
+      </article>
 
       <div class="grid-3">
         <article class="card">
@@ -902,9 +918,9 @@
           <div class="card-body">
             <div class="card-head">
               <h3 class="card-title">FlightHUD</h3>
-              <span class="tag green">v0.2.1 &middot; Flight</span>
+              <span class="tag green">v0.5.0 &middot; Flight</span>
             </div>
-            <p>Fly through 3D waypoint gates with a terrain minimap and flight instruments. Set up separate HUD layouts for cockpit and external views.</p>
+            <p>Fly through 3D waypoint gates, customize cockpit and external layouts, and track storm cells on the minimap with WutheringWinds.</p>
             <div class="card-foot">
               <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/FlightHUD.dll">FlightHUD.dll</a>
               <a class="secondary" href="#panel-route">Guide</a>
@@ -921,9 +937,9 @@
           <div class="card-body">
             <div class="card-head">
               <h3 class="card-title">AceCamera</h3>
-              <span class="tag">v0.3.1 &middot; Camera</span>
+              <span class="tag">v0.5.0 &middot; Camera</span>
             </div>
-            <p>Choose a chase profile, keep the horizon level and track a target. Padlock can follow the wreck for a few seconds after a kill.</p>
+            <p>Choose which views to cycle through, level the horizon and track a target. Padlock can follow the wreck after a kill.</p>
             <div class="card-foot">
               <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/AceCamera.dll">AceCamera.dll</a>
               <a class="secondary" href="#panel-horizon">Guide</a>
@@ -940,7 +956,7 @@
           <div class="card-body">
             <div class="card-head">
               <h3 class="card-title">ViewDistance</h3>
-              <span class="tag amber">v0.1.0 &middot; Visuals</span>
+              <span class="tag amber">v0.1.2 &middot; Visuals</span>
             </div>
             <p>See buildings and landmarks from farther away. Adjust fog and cloud haze separately from the camera’s draw distance.</p>
             <div class="card-foot">
@@ -962,10 +978,10 @@
       <div class="grid-2">
         <div class="box featured">
           <h3>First install <span class="tag green">Windows x64</span></h3>
-          <p>The starter ZIP includes BepInEx 5.4.23.5 and all three plugins. If you already use another loader, check compatibility first.</p>
+          <p>The starter ZIP includes BepInEx 5.4.23.5 and all four plugins. If you already use another loader, check compatibility first.</p>
           <p>Extract the ZIP beside <code>SimplePlanes 2.exe</code>. The <code>BepInEx</code> folder and <code>winhttp.dll</code> should appear next to the executable.</p>
           <div class="box-actions">
-            <a class="btn primary sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/download/v0.3.1/SP2-Segrds-Mod-v0.3.1-win-x64.zip">Starter ZIP · v0.3.1</a>
+            <a class="btn primary sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/download/v0.5.0/SP2-Segrds-Mod-v0.5.0-win-x64.zip">Starter ZIP · v0.5.0</a>
             <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/SHA256SUMS.txt">Checksums</a>
           </div>
         </div>
@@ -974,6 +990,7 @@
           <p>Download the DLLs you want and place them in <code>BepInEx\plugins\</code>. Replace older copies of those files.</p>
           <p>Keep one copy of each plugin. To skip a plugin from the starter ZIP, remove its DLL before launching the game.</p>
           <div class="box-actions">
+            <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/WutheringWinds.dll">WutheringWinds.dll</a>
             <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/FlightHUD.dll">FlightHUD.dll</a>
             <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/AceCamera.dll">AceCamera.dll</a>
             <a class="btn sm" href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest/download/ViewDistance.dll">ViewDistance.dll</a>
@@ -990,21 +1007,47 @@
 
       <div class="tabs-shell">
         <div class="tab-list" role="tablist" aria-label="Plugin highlights">
-          <button class="tab-btn" role="tab" id="tab-route" aria-selected="true" aria-controls="panel-route" type="button">
-            <span>Routes and waypoints</span>
+          <button class="tab-btn" role="tab" id="tab-weather" aria-selected="true" aria-controls="panel-weather" type="button">
+            <span>Storms</span>
+            <span class="tab-badge">WutheringWinds</span>
+          </button>
+          <button class="tab-btn" role="tab" id="tab-route" aria-selected="false" aria-controls="panel-route" type="button">
+            <span>Waypoints</span>
             <span class="tab-badge">FlightHUD</span>
           </button>
           <button class="tab-btn" role="tab" id="tab-horizon" aria-selected="false" aria-controls="panel-horizon" type="button">
-            <span>Profiles and padlock</span>
+            <span>Padlock</span>
             <span class="tab-badge">AceCamera</span>
           </button>
           <button class="tab-btn" role="tab" id="tab-vd" aria-selected="false" aria-controls="panel-vd" type="button">
-            <span>Distance and fog</span>
+            <span>Visibility</span>
             <span class="tab-badge">ViewDistance</span>
           </button>
         </div>
 
-        <div class="tab-panel" role="tabpanel" id="panel-route" aria-labelledby="tab-route" tabindex="0">
+        <div class="tab-panel" role="tabpanel" id="panel-weather" aria-labelledby="tab-weather" tabindex="0">
+          <div class="tab-grid">
+            <div>
+              <h3>Fly between storm cells</h3>
+              <p>Open <strong>WW &rarr; Weather</strong> in Fly Solo. Yinshi starts with a shifting 28 kt wind. To match the video’s weather settings, select Tempest and set <strong>Wind &amp; Turbulence &rarr; Turbulence</strong> to 0%. Select Clear for still air.</p>
+              <ol class="steps">
+                <li>In FlightHUD, enable <strong>Minimap &rarr; Weather radar (WXR)</strong>. Open <strong>W</strong> to plan around strong echoes.</li>
+                <li>In <strong>WW &rarr; 3D Clouds &amp; Rain</strong>, lower rain opacity to improve visibility. This keeps the storm intensity and audio unchanged.</li>
+                <li>Lightning can flash, disrupt controls and scramble instruments. Adjust these effects under <strong>Lightning Strikes</strong>.</li>
+              </ol>
+            </div>
+            <div class="spec-box">
+              <h4>Experimental multiplayer</h4>
+              <ul class="spec-list">
+                <li>For a private test, install the same WW build on the host and every guest.</li>
+                <li>Only the host controls settings. Guests can vote on a preset in <strong>WW</strong>. The host cannot vote.</li>
+                <li>A preset needs a majority of all guests when the 30-second vote closes. Otherwise the weather stays the same.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-route" aria-labelledby="tab-route" tabindex="0" hidden>
           <div class="tab-grid">
             <div>
               <h3>Plan a route</h3>
@@ -1031,6 +1074,7 @@
             <div>
               <h3>Set up the chase camera</h3>
               <p>Select <strong>CAM &rarr; Switch to Ace Camera</strong> or cycle views past <strong>Chase View</strong>.</p>
+              <p>Use <strong>View cycle &amp; first person</strong> to skip views or set a starting camera.</p>
               <p>Try <strong>Rigid</strong> for a tight chase, <strong>Dynamic</strong> for smoother turns or <strong>Velocity</strong> to follow the flight path.</p>
               <p>To remove camera roll, turn on <strong>Camera &rarr; Keep Horizon Level</strong>. Each profile saves its own leveling, controls and menu preferences. Applying a preset preserves them.</p>
             </div>
@@ -1075,15 +1119,15 @@
           <table class="ctrl-table">
             <thead><tr><th>Input</th><th>Action</th></tr></thead>
             <tbody>
-              <tr><td><kbd>Insert</kbd></td><td>Show or hide the mod buttons. Drag a button to move it.</td></tr>
-              <tr><td><strong>HUD</strong> &middot; <strong>CAM</strong> &middot; <strong>VD</strong></td><td>Open the corresponding plugin menu.</td></tr>
+              <tr><td><kbd>Insert</kbd></td><td>Hide or restore buttons and open mod windows. Drag a button to move it.</td></tr>
+              <tr><td><strong>HUD</strong> &middot; <strong>CAM</strong> &middot; <strong>VD</strong> &middot; <strong>WW</strong></td><td>Open the corresponding plugin menu.</td></tr>
               <tr><td><kbd>Numpad *</kbd></td><td>Show or hide FlightHUD.</td></tr>
               <tr><td>Minimap</td><td>Click <strong>W</strong> for the world map or <strong>A</strong> for automatic range.</td></tr>
               <tr><td><kbd>F9</kbd></td><td>Hide the game UI. FlightHUD can keep target boxes visible.</td></tr>
               <tr><td><kbd>N</kbd></td><td>Hold to track a target in Ace Camera.</td></tr>
             </tbody>
           </table>
-          <p>For clean screenshots with <kbd>F9</kbd>, enable <strong>Hide in screenshot mode / game menu</strong> in FlightHUD. To hide just the target boxes, turn off <strong>Show game markers with UI hidden</strong>.</p>
+          <p>For a clean screenshot, hide the mod menus with <kbd>Insert</kbd>, press <kbd>F9</kbd> and enable <strong>Hide in screenshot mode / game menu</strong> in FlightHUD. To hide just the target boxes, turn off <strong>Show game markers with UI hidden</strong>.</p>
         </div>
         <div class="box">
           <h3>Configuration files</h3>
@@ -1092,6 +1136,7 @@
             <li><code>FlightHUD\flighthud.cfg</code></li>
             <li><code>AceCamera\acecamera.cfg</code></li>
             <li><code>ViewDistance\viewdistance.cfg</code></li>
+            <li><code>WutheringWinds\wutheringwinds.cfg</code></li>
           </ul>
           <p>If <kbd>Insert</kbd> conflicts with another shortcut, change <code>key_button</code> in each configuration file.</p>
           <p>To remove a plugin, close the game and delete its DLL from <code>BepInEx\plugins\</code>. This keeps your settings.</p>
@@ -1115,9 +1160,9 @@
     </section>
 
     <footer>
-      <p>Tested in Fly Solo. Check server rules before joining a multiplayer session.</p>
+      <p>Tested in Fly Solo and a local FishNet loopback. Live Steam lobbies and VR remain unverified. Check server rules before joining.</p>
       <p>Unofficial plugins under the <a href="https://github.com/Segrene/SP2-Segrds-Mod/blob/main/LICENSE">MIT License</a>. The starter ZIP includes third-party notices and the UnityDoorstop source archive.</p>
-      <p>All three plugins contain AI-generated code. AI also helped write the documentation.</p>
+      <p>These plugins contain AI-generated code. AI also helped write the documentation.</p>
       <div class="footer-links">
         <a href="https://github.com/Segrene/SP2-Segrds-Mod">GitHub Repository</a>
         <a href="https://github.com/Segrene/SP2-Segrds-Mod/releases/latest">Releases</a>
@@ -1130,10 +1175,10 @@
 
   <dialog class="lightbox" id="lightbox" aria-label="Full screenshot preview">
     <div class="lightbox-head">
-      <span>FlightHUD + AceCamera &mdash; In-Flight Capture (3840 &times; 2160)</span>
+      <span>Fly Solo &mdash; Four mods</span>
       <button type="button" class="lightbox-close" id="closeLightbox">Close (Esc)</button>
     </div>
-    <img src="images/flight-hud-ace-camera.jpg" alt="FlightHUD instruments and terrain minimap in AceCamera during a banking turn over the ocean">
+    <img src="images/storm-flight.jpg" alt="AceCamera holds a level horizon as a jet banks over a runway. FlightHUD tracks WutheringWinds storm cells, lightning strikes offshore and ViewDistance reveals the snowy ridge.">
   </dialog>
 
   <script>
@@ -1191,7 +1236,7 @@
         cards.forEach(function (card) {
           card.querySelector('img').src = playing ? card.href : card.href.replace('.webp', '-still.webp');
         });
-        motion.textContent = playing ? 'Stop previews' : 'Play previews';
+        motion.textContent = playing ? 'Stop animations' : 'Play animations';
       }
       if (motionPreference.addEventListener) {
         motionPreference.addEventListener('change', function () {
@@ -1208,7 +1253,9 @@
 
       var heading = dlg.querySelector('.lightbox-head span');
       var heroTitle = heading.textContent;
+      var stormMovie = document.querySelector('.storm-preview video');
       function showImage(img, title) {
+        stormMovie.pause();
         heading.textContent = title;
         dlg.setAttribute('aria-label', title);
         var enlarged = dlg.querySelector('img');
@@ -1224,16 +1271,11 @@
         });
       });
       function openDialog() {
-        if (dlg && typeof dlg.showModal === 'function') showImage(heroMedia.querySelector('img'), heroTitle);
-        else window.open('flight-hud-ace-camera.png', '_blank', 'noopener');
+        if (dlg && typeof dlg.showModal === 'function') showImage(heroMedia, heroTitle);
+        else window.open('storm-flight.png', '_blank', 'noopener');
       }
+      heroMedia.addEventListener('click', openDialog);
       if (openBtn) openBtn.addEventListener('click', openDialog);
-      if (heroMedia) {
-        heroMedia.addEventListener('click', openDialog);
-        heroMedia.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDialog(); }
-        });
-      }
       if (closeBtn && dlg) closeBtn.addEventListener('click', function () { dlg.close(); });
       if (dlg) {
         dlg.addEventListener('click', function (e) {
