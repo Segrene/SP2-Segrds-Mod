@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Assets.Scripts.Flight;
+using Assets.Scripts.Flight.StartLocations;
+using Assets.Scripts.Flight.WorldObjects.Vehicles.Sea;
 using Assets.Scripts.Flight.Combat;
 using ITarget = Assets.Scripts.Flight.Combat.Target;
 using SgModUi;
@@ -49,6 +51,17 @@ public partial class FlightHud
         public Vector2 Position;
         public float Heading;
         public string Name;
+        public StartLocationData Deck;
+        public bool Hidden;
+
+        public void FollowDeck(Transform anchor)
+        {
+            Hidden = !anchor || !anchor.gameObject.activeInHierarchy;
+            if (Hidden) return;
+            // The start is local to the moving platform, including its rotation.
+            Position = XZ(anchor.TransformPoint(Deck.Position) + Assets.Scripts.GameWorld.Instance.FloatingOriginOffset);
+            Heading = (anchor.rotation * Quaternion.Euler(Deck.Rotation)).eulerAngles.y;
+        }
     }
     readonly List<Airport> airports = new List<Airport>();
 
@@ -100,7 +113,8 @@ public partial class FlightHud
             if (mapLevel != null && !InLevel()) ClearMap();
             return;
         }
-        if (!cfg.Minimap || !common.HudOn || !cfg.Visible) return;
+        bool activeMap = cfg.Minimap && common.HudOn && cfg.Visible;
+        if (!activeMap && !worldOpen) return;
         object level = FlightSceneScript.Instance;
         if (!ReferenceEquals(mapLevel, level))
         {
@@ -108,11 +122,13 @@ public partial class FlightHud
             mapLevel = level;
         }
         float now = Time.realtimeSinceStartup;
-        if (cfg.MapAirports && now >= nextMapStarts)
+        if ((cfg.MapAirports || worldOpen) && now >= nextMapStarts)
         {
             nextMapStarts = now + 30f;
             ReadAirports();
         }
+        if (cfg.MapAirports || worldOpen) TrackAirports();
+        if (!activeMap) return;
         try
         {
             if (cfg.MapRange == 0f) AutoRange(VisibleTarget(ac.TargetingSystem?.CurrentTrackedTarget), cockpitT.position);
@@ -139,17 +155,35 @@ public partial class FlightHud
     {
         airports.Clear();
 
-        var locations = FlightSceneScript.Instance.StartLocationManager?.Locations;
+        var manager = FlightSceneScript.Instance.StartLocationManager;
+        var locations = manager?.Locations;
         if (locations == null) return;
         foreach (var site in locations)
         {
-            if (site == null || site.IsDynamicLocation) continue;
+            if (site == null) continue;
             string name = site.DisplayName ?? "";
+            if (site.IsDynamicLocation)
+            {
+                if (string.IsNullOrEmpty(site.DynamicLocationId) || site.LocationType == StartLocationType.Custom ||
+                    site.LocationType == StartLocationType.Temp || site.StartOnGround == false ||
+                    name.IndexOf("Approach", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                var platform = manager.GetDynamicLocation(site.DynamicLocationId);
+                if (!platform)
+                {
+                    nextMapStarts = Mathf.Min(nextMapStarts, Time.realtimeSinceStartup + 2f);
+                    continue;
+                }
+                if (!site.IsRunwayTakeoff && !platform.GetComponentInParent<AircraftCarrierScript>() &&
+                    name.IndexOf("Catapult", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                var deck = new Airport { Deck = site, Name = string.IsNullOrWhiteSpace(name) ? "DECK" : name.ToUpperInvariant() };
+                airports.Add(deck);
+                continue;
+            }
             // SP2 0.7.10 omits isRunwayTakeoff on the default map, including Cochran.
             if (!site.IsRunwayTakeoff)
             {
-                if (site.LocationType == Assets.Scripts.Flight.StartLocations.StartLocationType.Custom ||
-                    site.LocationType == Assets.Scripts.Flight.StartLocations.StartLocationType.Temp ||
+                if (site.LocationType == StartLocationType.Custom ||
+                    site.LocationType == StartLocationType.Temp ||
                     name.IndexOf("Helipad", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     name.IndexOf("Approach", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if ((site.Id ?? "").IndexOf("Airport", StringComparison.OrdinalIgnoreCase) < 0 &&
@@ -160,6 +194,21 @@ public partial class FlightHud
             airports.Add(new Airport { Position = XZ(site.Position), Heading = site.Rotation.y, Name = name.ToUpperInvariant() });
         }
     }
+
+    void TrackAirports()
+    {
+        var manager = FlightSceneScript.Instance.StartLocationManager;
+        for (int i = 0; i < airports.Count; i++)
+        {
+            var site = airports[i];
+            if (site.Deck == null) continue;
+            string id = site.Deck.DynamicLocationId;
+            var platform = string.IsNullOrEmpty(id) ? null : manager?.GetDynamicLocation(id);
+            site.FollowDeck(platform && !manager.IsDynamicLocationUnavailable(id) ? platform.transform : null);
+            airports[i] = site;
+        }
+    }
+
     void LayoutMap(Vector2 player)
     {
         float angle = (cfg.MapHeadingUp ? heading : 0f) * Mathf.Deg2Rad;
@@ -183,9 +232,10 @@ public partial class FlightHud
         LayoutMap(XZ(ac.GlobalPosition));
         mapVisible = true;
         DrawMapFrame(color);
-        DrawRangeBar(color);
+        if (!GameUi.HiddenByButton) DrawRangeBar(color);
         if (cfg.MapAirports) DrawAirports();
         if (cfg.MapTraffic) DrawMapTraffic();
+        if (cfg.MapWxr) DrawMapWeatherVectors();
         DrawOwnship();
     }
 
@@ -198,16 +248,26 @@ public partial class FlightHud
         if (!mapMaterial.SetPass(0)) return;
         GL.PushMatrix();
         GL.LoadPixelMatrix(0f, W, 0f, H);
-        GL.Begin(GL.QUADS);
-        GL.Color(ready ? Color.white : (Color)TerrainChart.Ocean);
-        ChartCorner(new Vector2(-1, -1), ready);
-        ChartCorner(new Vector2(-1, 1), ready);
-        ChartCorner(new Vector2(1, 1), ready);
-        ChartCorner(new Vector2(1, -1), ready);
-        GL.End();
+        float mapGlitch = ExternalGlitchLevel;
+        if (mapGlitch > 0.01f)
+        {
+            DrawGlitchedMapTerrain(ready, mapGlitch);
+        }
+        else
+        {
+            GL.Begin(GL.QUADS);
+            GL.Color(ready ? Color.white : (Color)TerrainChart.Ocean);
+            ChartCorner(new Vector2(-1, -1), ready);
+            ChartCorner(new Vector2(-1, 1), ready);
+            ChartCorner(new Vector2(1, 1), ready);
+            ChartCorner(new Vector2(1, -1), ready);
+            GL.End();
+        }
+        if (cfg.MapWxr) DrawMapWeatherBackground();
+        if (mapGlitch > 0.01f) DrawMapDigitalGlitchOverlay(mapGlitch);
         Rect bar = RangeBar();
         mapMaterial.mainTexture = Texture2D.whiteTexture;
-        if (mapMaterial.SetPass(0))
+        if (!GameUi.HiddenByButton && mapMaterial.SetPass(0))
         {
             GL.Begin(GL.QUADS);
             GL.Color((Color)TerrainChart.Ocean);
@@ -273,7 +333,7 @@ public partial class FlightHud
         return new Rect(bar.x + i * unit, bar.y, unit, bar.height);
     }
 
-    bool MapButtonsActive() => !worldOpen && cfg.Minimap && HudVisible() && !win.Open &&
+    bool MapButtonsActive() => !GameUi.HiddenByButton && !worldOpen && cfg.Minimap && HudVisible() && !win.Open &&
         !GameUi.DialogOpen && !GameMenuOpen();
 
     void MapInput()
@@ -333,6 +393,7 @@ public partial class FlightHud
         runwayLabels.Clear();
         foreach (var site in airports)
         {
+            if (site.Hidden) continue;
             Vector2 p = map.Offset(site.Position - map.Player);
             if (!map.Contains(p, 9f * s)) continue;
             Vector2 along = map.Direction(site.Heading), side = new Vector2(along.y, -along.x);

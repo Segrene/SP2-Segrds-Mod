@@ -15,9 +15,9 @@ using System.Text;
 using UnityEngine;
 using SgModUi;
 
-public class AceCamera : MonoBehaviour
+public partial class AceCamera : MonoBehaviour
 {
-    public const string Version = "0.3.1";
+    public const string Version = "0.5.0";
     public const string ViewModeName = "Ace Camera";
     const int TerrainLayerMask = 1048576; // 1 << 20 (same as InteractiveCameraController.ForceCameraAboveTerrain)
     const BindingFlags AnyInst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -134,6 +134,7 @@ public class AceCamera : MonoBehaviour
     {
         if (instance != null && instance != this) { Destroy(this); return; }
         instance = this;
+        InstallCycleHook();
         if (transform.parent == null) DontDestroyOnLoad(gameObject);
     }
 
@@ -156,11 +157,13 @@ public class AceCamera : MonoBehaviour
 
     void OnEnable()
     {
+        SubscribeViews(true);
         SubscribeEvents();
     }
 
     void OnDisable()
     {
+        SubscribeViews(false);
         Detach();
         blocker.Destroy();
         UnsubscribeEvents();
@@ -179,6 +182,7 @@ public class AceCamera : MonoBehaviour
     void OnDestroy()
     {
         if (instance != this) return;
+        cycleHook?.UnpatchSelf();
         if (saveAt >= 0f) { saveAt = -1f; SaveConfig(); }
         blocker.Destroy();
         GameKeyboard.Release();
@@ -261,6 +265,8 @@ public class AceCamera : MonoBehaviour
 
     void ResetSessionState()
     {
+        views.Clear();
+        nextViewRefresh = 0;
         hookedCamMgr = null;
         aceController = null;
         stockChase = null;
@@ -269,6 +275,7 @@ public class AceCamera : MonoBehaviour
 
     void ResetFlightState()
     {
+        ResetHead();
         RestoreGameTargetInputs();
         wasAceSelected = false;
         targetHoldToggledOn = false;
@@ -395,8 +402,9 @@ public class AceCamera : MonoBehaviour
         list.Insert(list.IndexOf(stockChase) + 1, aceController);
         SyncControllerEnabledState();
         Debug.Log("[AceCamera] Added SP2 view after Chase View");
-        if (aceController.IsActive && manager.Controller != null &&
-            PlayerPrefs.GetString(GameInputs.Instance.NextView.Id) == ViewModeName)
+        RefreshViews();
+        if (aceController.IsActive && manager.Controller != null && !manager.IsKillCam &&
+            (common.StartInAce || PlayerPrefs.GetString(GameInputs.Instance.NextView.Id) == ViewModeName))
             SelectAceCamera(manager, false, false);
     }
 
@@ -438,6 +446,8 @@ public class AceCamera : MonoBehaviour
 
     void Update()
     {
+        RestoreHead();
+        GameUi.ReadVisibilityKey(ActiveProfile.KeyButton, ActiveProfile.KeyMenu, ref ActiveProfile.ShowButton);
         GameKeyboard.Update();
 
         if (saveAt >= 0f && Time.realtimeSinceStartup >= saveAt)
@@ -455,6 +465,7 @@ public class AceCamera : MonoBehaviour
 
         CameraManagerScript camMgr = GetCameraManager();
         EnsureInjected(camMgr);
+        if (aceController != null && Time.unscaledTime >= nextViewRefresh) RefreshViews();
 
         if (wasAceSelected && (camMgr == null || !IsAceCameraSelected(camMgr)))
         {
@@ -469,12 +480,29 @@ public class AceCamera : MonoBehaviour
         UpdateTargetHoldInput(camMgr);
     }
 
+    static System.Func<Quaternion, Vector3> weatherMotion;
+    static bool weatherChecked;
+
+    static Vector3 WeatherMotion(Quaternion view)
+    {
+        if (!weatherChecked)
+        {
+            weatherChecked = true;
+            var type = Type.GetType("WutheringWinds, WutheringWinds", false);
+            var method = type?.GetMethod("SampleCameraMotion", new[] { typeof(Quaternion) });
+            if (method != null && method.IsStatic)
+                weatherMotion = Delegate.CreateDelegate(typeof(Func<Quaternion, Vector3>), method, false)
+                    as Func<Quaternion, Vector3>;
+        }
+        return weatherMotion?.Invoke(view) ?? Vector3.zero;
+    }
+
     void LateUpdate()
     {
         // Only maintains UGUI click/wheel blockers for the mod menu and button.
         // Camera pose is driven natively inside CameraManagerScript.UpdateCamera() via AceView.Update.
-        blocker.Set(0, menuOpenRect.width > 0f, menuOpenRect, drawnScale);
-        blocker.Set(1, buttonRect.width > 0f, buttonRect, drawnScale);
+        blocker.Set(0, !GameUi.HideModUi && menuOpenRect.width > 0f, menuOpenRect, drawnScale);
+        blocker.Set(1, !GameUi.HideModUi && buttonRect.width > 0f, buttonRect, drawnScale);
     }
 
     void HandleHotkeys()
@@ -482,11 +510,6 @@ public class AceCamera : MonoBehaviour
         if (Keys.Blocked()) return;
 
         var bindings = ActiveProfile;
-        if (Keys.Pressed(bindings.KeyButton))
-        {
-            bindings.ShowButton = !bindings.ShowButton;
-            MarkDirty();
-        }
         if (Keys.Pressed(bindings.KeyMenu))
         {
             ToggleMenu();
@@ -844,6 +867,9 @@ public class AceCamera : MonoBehaviour
 
         hookedCamMgr.SharedCameraDistance = dist;
         hookedCamMgr.SharedCameraRotation = finalRot;
+        if (!paused)
+            finalRot = AceCameraSolver.ApplyExternalMotion(finalRot, WeatherMotion(finalRot),
+                output.PadlockBlend, userLooking, ActiveProfile.LevelHorizon);
         hookedCamMgr.CameraTransform.SetPositionAndRotation(finalPos, finalRot);
         hookedCamMgr.CameraFocalPosition.position = output.FocalPosition;
         if (Mathf.Abs(output.FieldOfView - lastAppliedFov) > 0.01f ||
@@ -1181,6 +1207,11 @@ public class AceCamera : MonoBehaviour
             GUILayout.EndHorizontal();
         }
 
+        // Unity's automatic scroll view can collapse to one line in a GUILayout.Window.
+        bodyScroll = GUILayout.BeginScrollView(bodyScroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar,
+            GUILayout.Height(Mathf.Clamp(Screen.height / drawnScale - 265f, 140f, 585f)));
+        DrawViewSettings();
+
         // One-click preset loader into current profile (keeps profile name)
         GUILayout.BeginHorizontal();
         GUILayout.Label("Preset", GUILayout.Width(Ui.ChoiceLabelWidth));
@@ -1276,12 +1307,13 @@ public class AceCamera : MonoBehaviour
 
             GUILayout.Label("Keys: Target Hold " + KeyDisplay(p.KeyTargetHold)
                 + (p.TargetKeyHoldEnabled ? " + NextTarget hold" : "")
-                + ", Buttons " + KeyDisplay(p.KeyButton)
+                + ", UI " + KeyDisplay(p.KeyButton)
                 + (p.KeyProfile != KeyCode.None ? ", Profile " + KeyDisplay(p.KeyProfile) : "")
                 + (p.KeyView != KeyCode.None ? ", View " + KeyDisplay(p.KeyView) : "")
                 + (p.KeyRecenter != KeyCode.None ? ", Recenter " + KeyDisplay(p.KeyRecenter) : ""));
         }
 
+        GUILayout.EndScrollView();
         switch (Ui.Footer(true, true))
         {
             case Ui.FooterDefaults:
@@ -1313,7 +1345,7 @@ public class AceCamera : MonoBehaviour
                       (profileDropdownOpen ? 128 : 0) |
                       (renamingProfile ? 256 : 0) |
                       (confirmDeleteProfile ? 512 : 0) |
-                      (Mathf.Min(profiles.Count, 7) << 10);
+                      (Mathf.Min(profiles.Count, 7) << 10) | (foldViews ? 8192 : 0);
         if (foldSig != menuFoldSig)
         {
             if (menuFoldSig >= 0) shrinkMenu = true;

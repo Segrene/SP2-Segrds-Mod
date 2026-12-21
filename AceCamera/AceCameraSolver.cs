@@ -542,6 +542,17 @@ public class AceCameraSolver
         return new Quaternion(-q.x, -q.y, -q.z, -q.w);
     }
 
+    public static Quaternion ApplyExternalMotion(Quaternion pose, Vector3 degrees, float padlock,
+        bool looking, bool levelHorizon)
+    {
+        degrees.x = Mathf.Clamp(Sanitize(degrees.x, 0f), -3f, 3f);
+        degrees.y = Mathf.Clamp(Sanitize(degrees.y, 0f), -3f, 3f);
+        degrees.z = levelHorizon ? 0f : Mathf.Clamp(Sanitize(degrees.z, 0f), -4f, 4f);
+        if (degrees.sqrMagnitude < 1e-9f) return pose;
+        float gain = Mathf.Lerp(1f, 0.22f, Mathf.Clamp01(padlock)) * (looking ? 0.45f : 1f);
+        return pose * Quaternion.Euler(degrees * gain);
+    }
+
     static float Sanitize(float v, float fallback)
     {
         return float.IsNaN(v) || float.IsInfinity(v) ? fallback : v;

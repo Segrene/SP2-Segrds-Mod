@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoStdLib>true</NoStdLib>
+    <Version>0.5.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../WeatherShaders/storm.bundle" LogicalName="storm.bundle" />
+    <Reference Include="$(Managed)\Unity.RenderPipelines.Core.Runtime.dll;$(Managed)\Unity.RenderPipelines.Core.Runtime.Shared.dll;$(Managed)\Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Reference Include="$(Managed)\mscorlib.dll;$(Managed)\FishNet.Runtime.dll;$(Managed)\Unity.TextMeshPro.dll;$(Managed)\Unity.Mathematics.dll;$(Managed)\Unity.Collections.dll;$(Managed)\WaveHarmonic.Crest.dll;$(Managed)\WaveHarmonic.Crest.Shared.dll" Private="false" />
+  </ItemGroup>
+</Project>

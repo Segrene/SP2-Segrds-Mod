@@ -274,6 +274,12 @@ public class AceCameraCommon
     public const int MaxProfiles = 24;
 
     public bool Enabled = true;
+    public bool StartInAce;
+    public bool CockpitMotion;                          // opt-in: stock cockpit stays untouched by default
+    public float HeadMotion = 1f;
+    public float HeadFov = 3f;
+    public readonly HashSet<string> SkipViews = new HashSet<string>();
+    public readonly HashSet<string> HeadViews = new HashSet<string>();
     public int ActiveProfile = 0;                       // 0..profiles.Count-1
     internal bool LegacyPreferences;
 }
@@ -521,6 +527,16 @@ public static class AceCameraConfigIO
     {
         switch (k)
         {
+            case "start_in_ace": c.StartInAce = Cfg.B(v); return true;
+            case "cockpit_motion": c.CockpitMotion = Cfg.B(v); return true;
+            case "head_motion": c.HeadMotion = Mathf.Clamp(ParseFinite(v), 0f, 2f); return true;
+            case "head_fov": c.HeadFov = Mathf.Clamp(ParseFinite(v), 0f, 12f); return true;
+            case "skip_views":
+            case "head_views":
+                var selected = k == "skip_views" ? c.SkipViews : c.HeadViews;
+                foreach (string key in v.Split(','))
+                    if (key.Trim().Length > 0 && key.Trim() != "-") selected.Add(key.Trim());
+                return true;
             case "enabled": c.Enabled = Cfg.B(v); return true;
             case "profile":
             {
@@ -568,7 +584,7 @@ public static class AceCameraConfigIO
             case "button": c.ShowButton = Cfg.B(v); return true;
             case "buttonpos": c.ButtonPos = ParseButtonPosition(v); return true;
             case "key_menu": if (v.Length > 0) c.KeyMenu = Keys.Parse(v); return true;
-            case "key_button": if (v.Length > 0) c.KeyButton = Keys.Parse(v); return true;
+            case "key_button": if (v.Length > 0) c.KeyButton = Keys.VisibilityKey(v); return true;
             case "key_profile":
             case "key_style":
                 if (v.Length > 0) c.KeyProfile = Keys.Parse(v);
@@ -631,6 +647,12 @@ public static class AceCameraConfigIO
         var sb = new StringBuilder();
         sb.AppendLine(Cfg.Header("AceCamera", version, "Edit and save; changes apply within 1 second."));
         Cfg.Line(sb, "enabled", Cfg.Bs(c.Enabled), "enable Ace Camera view mode in the flight camera cycle");
+        Cfg.Line(sb, "start_in_ace", Cfg.Bs(c.StartInAce), "start flights in Ace Camera without changing the saved default");
+        Cfg.Line(sb, "cockpit_motion", Cfg.Bs(c.CockpitMotion), "Ace first-person motion on the stock cockpit");
+        Cfg.Line(sb, "head_motion", Cfg.Fs(c.HeadMotion), "0-2, head response to acceleration, rotation and weather");
+        Cfg.Line(sb, "head_fov", Cfg.Fs(c.HeadFov), "0-12 degrees of extra FOV at speed, suspended during manual zoom");
+        Cfg.Line(sb, "skip_views", c.SkipViews.Count == 0 ? "-" : string.Join(",", c.SkipViews), "manual next and previous only");
+        Cfg.Line(sb, "head_views", c.HeadViews.Count == 0 ? "-" : string.Join(",", c.HeadViews), "aircraft camera IDs with first-person effects");
         Cfg.Line(sb, "profile", (active + 1).ToString(CultureInfo.InvariantCulture), "active profile index (1..N) or profile name");
 
         for (int i = 0; i < count; i++)
@@ -649,10 +671,10 @@ public static class AceCameraConfigIO
         Cfg.Line(sb, "name", p.Name, "display name shown in the profile dropdown");
         Cfg.Line(sb, "levelhorizon", Cfg.Bs(p.LevelHorizon), "keep the horizon level in this profile");
         Cfg.Line(sb, "uiscale", Cfg.Fs(p.UiScale), "menu size, 0 = auto");
-        Cfg.Line(sb, "button", Cfg.Bs(p.ShowButton), "on-screen button (Insert hides/shows all mod buttons)");
+        Cfg.Line(sb, "button", Cfg.Bs(p.ShowButton), "on-screen button (Insert hides/restores mod controls)");
         Cfg.Line(sb, "buttonpos", Cfg.V2s(p.ButtonPos), "screen fraction, -1 = default slot on left mod bar");
         Cfg.Line(sb, "key_menu", Cfg.KeyName(p.KeyMenu), "Unity KeyCode name or None (no Ctrl/Shift/Alt held)");
-        Cfg.Line(sb, "key_button", Cfg.KeyName(p.KeyButton), "toggle the camera button");
+        Cfg.Line(sb, "key_button", Cfg.KeyName(p.KeyButton), "hide/restore mod buttons and open windows");
         Cfg.Line(sb, "key_profile", Cfg.KeyName(p.KeyProfile), "cycle through saved profiles");
         Cfg.Line(sb, "key_view", Cfg.KeyName(p.KeyView), "jump directly to Ace Camera view");
         Cfg.Line(sb, "key_recenter", Cfg.KeyName(p.KeyRecenter), "recenter camera behind aircraft");

@@ -1,5 +1,5 @@
 // FlightHUD for SP2. All flight state is read from the local player's current seat.
-// Unity 6 URP renders the HUD in IMGUI. Occlusion uses the aircraft colliders.
+// URP depth-tests distant glyphs. The screen overlay handles instruments and classic labels.
 using Assets.Scripts;
 using Assets.Scripts.Craft;
 using Assets.Scripts.Flight;
@@ -19,7 +19,7 @@ using SgModUi;
 
 public partial class FlightHud : MonoBehaviour
 {
-    public const string Version = "0.2.1";
+    public const string Version = "0.5.0";
 
     // Settings (flighthud.cfg)
     class Settings
@@ -27,6 +27,7 @@ public partial class FlightHud : MonoBehaviour
         public bool Visible = true;
         public Settings Copy() { return (Settings)MemberwiseClone(); }
         public bool HideWithUi = false;
+        public bool HideFtLabels;
         public bool KeepMarkers = true;
         public bool Incoming = true;
         public int Units = 0;                 // 0 game, 1 metric, 2 aviation
@@ -34,7 +35,7 @@ public partial class FlightHud : MonoBehaviour
         public bool SpeedColumn = true, AltColumn = true, HeadingTape = true;
         public bool Fuel = true, Throttle = true, ActivationGroups = true;
         public bool WeaponPanel = true, LockCircle = true;
-        public bool Minimap = true, MapHeadingUp = true, MapAirports = true, MapTraffic = true;
+        public bool Minimap = true, MapHeadingUp = true, MapAirports = true, MapTraffic = true, MapWxr = true;
         public float MapRange = 10f, MapSize = 1f;
         public bool HideWideCircles = false;
         public float CircleCutoff = 90f;
@@ -62,6 +63,7 @@ public partial class FlightHud : MonoBehaviour
     class CommonSettings
     {
         public bool HudOn = true;
+        public bool ClassicText;
         public float UiScale = 0f;            // Menu scale. Zero selects automatic scaling.
         public bool ShowButton = true;        // On-screen HUD button.
         public Vector2 ButtonPos = new Vector2(-1f, -1f);   // Normalized screen position. A negative X selects the default slot.
@@ -111,11 +113,24 @@ public partial class FlightHud : MonoBehaviour
 
     void OnEnable()
     {
-        if (instance == this) routePass = StartCoroutine(RenderRoute());
+        if (instance != this) return;
+        routePass = StartCoroutine(RenderRoute());
+        RenderPipelineManager.beginCameraRendering += BeginLabelMask;
+        RenderPipelineManager.beginCameraRendering += QueueFarText;
+        RenderPipelineManager.endCameraRendering += EndLabelMask;
     }
 
     void OnDisable()
     {
+        RenderPipelineManager.beginCameraRendering -= BeginLabelMask;
+        RenderPipelineManager.beginCameraRendering -= QueueFarText;
+        DisposeText();
+        RenderPipelineManager.endCameraRendering -= EndLabelMask;
+        ClearLabelMask();
+        DisposeWeatherResources();
+        DisposeGlitchResources();
+        ClearExternalGlitch();
+        ClearExternalWeatherRadar();
         if (routePass != null) StopCoroutine(routePass);
         routePass = null;
         ResetPlanner();
@@ -236,7 +251,8 @@ public partial class FlightHud : MonoBehaviour
             case "button": s.ShowButton = B(v); break;
             case "buttonpos": s.ButtonPos = Cfg.ButtonPos(v); break;
             case "key_menu": s.KeyMenu = Keys.Parse(v); break;
-            case "key_button": s.KeyButton = Keys.Parse(v); break;
+            case "key_button": s.KeyButton = Keys.VisibilityKey(v); break;
+            case "classictext": s.ClassicText = B(v); break;
             case "key_hud": s.KeyHud = Keys.Parse(v); break;
             case "togglekey": if (v.Length > 0) s.KeyHud = Keys.Parse(v); break;   // Legacy key. An empty 1.3 binding now falls back to Numpad *.
 
@@ -252,6 +268,7 @@ public partial class FlightHud : MonoBehaviour
         switch (k)
         {
             case "visible": s.Visible = B(v); break;
+            case "hideftlabels": s.HideFtLabels = B(v); break;
             case "hidewithui": s.HideWithUi = B(v); break;
             case "keepmarkers": s.KeepMarkers = B(v); break;
             case "incoming": s.Incoming = B(v); break;
@@ -273,6 +290,7 @@ public partial class FlightHud : MonoBehaviour
             case "minimap": s.Minimap = B(v); break;
             case "mapheadingup": s.MapHeadingUp = B(v); break;
             case "mapairports": s.MapAirports = B(v); break;
+            case "mapwxr": s.MapWxr = B(v); break;
             case "maptraffic": s.MapTraffic = B(v); break;
             case "maprange": s.MapRange = MapRanges[RangeIndex(F(v))]; break;
             case "mapsize": s.MapSize = Mathf.Clamp(F(v), 0.6f, 1.5f); break;
@@ -315,9 +333,10 @@ public partial class FlightHud : MonoBehaviour
             Cfg.Line(sb, "button", Bs(s.ShowButton), "on-screen HUD button that opens the menu (drag it to move)");
             Cfg.Line(sb, "buttonpos", Cfg.V2s(s.ButtonPos), "button position as a fraction of the screen from the top-left, -1, -1 = default slot");
             Cfg.Line(sb, "key_menu", Cfg.KeyName(s.KeyMenu), "hotkeys: Unity KeyCode names or None. They only work when no Ctrl/Shift/Alt is held and nothing is being typed");
-            Cfg.Line(sb, "key_button", Cfg.KeyName(s.KeyButton), "show/hide the on-screen button (the same key in all of these mods)");
+            Cfg.Line(sb, "key_button", Cfg.KeyName(s.KeyButton), "hide/restore mod buttons and open windows");
             sb.AppendLine("# ---- FlightHUD ----");
             Cfg.Line(sb, "key_hud", Cfg.KeyName(s.KeyHud), "show/hide the HUD (KeypadMultiply = numpad *)");
+            Cfg.Line(sb, "classictext", Bs(s.ClassicText), "use the original IMGUI labels instead of glyph quads");
             WriteProfile(sb, "external", external);
             WriteProfile(sb, "cockpit", cockpit);
             File.WriteAllText(cfgPath, sb.ToString(), new UTF8Encoding(false));
@@ -332,6 +351,7 @@ public partial class FlightHud : MonoBehaviour
         sb.AppendLine();
         sb.AppendLine("[" + name + "]");
         sb.AppendLine("visible = " + Bs(s.Visible));
+        sb.AppendLine("hideftlabels = " + Bs(s.HideFtLabels) + "   # hide dynamic player aircraft labels while this HUD is visible");
         sb.AppendLine("hidewithui = " + Bs(s.HideWithUi) + "   # hide in screenshot mode, while a game dialog is open, or while the game menu / settings panel is open");
         sb.AppendLine("keepmarkers = " + Bs(s.KeepMarkers) + "   # show visible game markers when the flight UI is hidden");
         sb.AppendLine("incoming = " + Bs(s.Incoming) + "   # show incoming MSL markers and mirror warnings with the game UI hidden");
@@ -352,6 +372,7 @@ public partial class FlightHud : MonoBehaviour
         sb.AppendLine("maprange = " + s.MapRange.ToString(IC) + "   # 0 = AUTO, or 2/5/10/20/40/80 km from center to edge");
         sb.AppendLine("mapsize = " + s.MapSize.ToString(IC) + "   # 0.6 to 1.5");
         sb.AppendLine("mapairports = " + Bs(s.MapAirports));
+        sb.AppendLine("mapwxr = " + Bs(s.MapWxr));
         sb.AppendLine("maptraffic = " + Bs(s.MapTraffic));
         sb.AppendLine("lockcircle = " + Bs(s.LockCircle) + "   # add a circle when the game is not drawing one");
         sb.AppendLine("hidewidecircles = " + Bs(s.HideWideCircles) + "   # hide FlightHUD circles at or above circlecutoff");
@@ -478,9 +499,12 @@ public partial class FlightHud : MonoBehaviour
 
     void Update()
     {
+        UpdateExternalWeather();
+        UpdateExternalGlitch();
         if (saveAt >= 0f && Time.realtimeSinceStartup >= saveAt) { saveAt = -1f; SaveConfig(); }
 
         if (saveAt < 0f && watcher != null && watcher.Changed()) { if (LoadConfig()) Show("cfg reloaded"); }
+        GameUi.ReadVisibilityKey(common.KeyButton, common.KeyMenu, ref common.ShowButton);
         GameKeyboard.Update();
 
         if (!InLevel())
@@ -499,13 +523,8 @@ public partial class FlightHud : MonoBehaviour
         {
             if (Keys.Pressed(common.KeyHud)) { common.HudOn = !common.HudOn; Show(common.HudOn ? "HUD on" : "HUD off"); MarkDirty(); }
             if (Keys.Pressed(common.KeyMenu)) ToggleMenu();
-            if (Keys.Pressed(common.KeyButton))
-            {
-                common.ShowButton = !common.ShowButton;
-                Show(common.ShowButton ? "screen button on" : "screen button off (" + Keys.Label(common.KeyButton) + " to show)");
-                MarkDirty();
-            }
         }
+        if (worldOpen && GameUi.HiddenByButton) ClosePlanner();
         ReadFlightData();
         FindCameras();
         // Follow view changes, but keep the selected tab until the view changes again.
@@ -660,7 +679,7 @@ public partial class FlightHud : MonoBehaviour
     // Rendering
 
     struct Seg { public Vector2 A, B; public float W; public Color CA, CB; }
-    struct Lbl { public Vector2 P; public string S; public int Size; public TextAnchor Anchor; public Color C; public float MaxWidth; public bool Far; }
+    struct Lbl { public Vector2 P; public string S; public int Size; public TextAnchor Anchor; public Color C; public float MaxWidth; public bool Far, Depth; }
 
     readonly List<Seg> farSegs = new List<Seg>(2048);   // Distant elements can be occluded by aircraft colliders.
     readonly List<Seg> topSegs = new List<Seg>(256);    // Always draw the flight path marker, columns and tapes in front.
@@ -718,7 +737,7 @@ public partial class FlightHud : MonoBehaviour
         DrawSegsPixel(farSegs);
         if (mapVisible) DrawMapBackground();
         DrawSegsPixel(topSegs);
-        FlushLabels();
+        DrawLabelsFlat();
     }
 
     void ClearFrame()
@@ -728,6 +747,7 @@ public partial class FlightHud : MonoBehaviour
         topSegs.Clear();
         lbls.Clear();
         routeSegs.Clear();
+        worldStrokeCount = 0;
         routeLabels.Clear();
     }
 
@@ -769,15 +789,17 @@ public partial class FlightHud : MonoBehaviour
         }
 
         Color c = cfg.Color;
-        if (cfg.Ladder) BuildHorizonAndLadder(c);
-        if (cfg.Boresight) BuildBoresight(c);
-        if (cfg.Fpm) BuildFpm(c);
-        if (cfg.SpeedColumn) BuildSpeedColumn(c);
+        int available = (cfg.Ladder ? 1 : 0) | (cfg.Boresight ? 2 : 0) | (cfg.Fpm ? 4 : 0)
+            | (cfg.SpeedColumn ? 8 : 0) | (cfg.AltColumn ? 16 : 0) | (cfg.HeadingTape ? 32 : 0);
+        int live = available & ~(outageFrame == Time.frameCount ? InstrumentOutage(available, outageSeed, outageAge) : 0);
+        if ((live & 1) != 0) BuildHorizonAndLadder(c);
+        if ((live & 2) != 0) BuildBoresight(c);
+        if ((live & 4) != 0) BuildFpm(c);
+        if ((live & 8) != 0) BuildSpeedColumn(c);
         if (cfg.Fuel || cfg.Throttle || cfg.ActivationGroups) BuildAircraftStatus(c);
-        if (cfg.AltColumn) BuildAltColumn(c);
-        if (cfg.HeadingTape) BuildHeadingTape(c);
+        if ((live & 16) != 0) BuildAltColumn(c);
+        if ((live & 32) != 0) BuildHeadingTape(c);
         if (cfg.WeaponPanel || cfg.LockCircle) BuildWeapons(c);
-        BuildWarnings();
         ClipInstruments();
         ClipFixedReadouts();
         if (cfg.Minimap) BuildMap(c);
@@ -789,6 +811,8 @@ public partial class FlightHud : MonoBehaviour
         }
         if (occludeLabels) ClipAircraft(farSegs);
         BuildRoute();
+        ApplyExternalGlitch();
+        BuildWarnings();
     }
 
     // Sample only the distant lines at HUD pixel resolution near the player.
@@ -914,7 +938,7 @@ public partial class FlightHud : MonoBehaviour
         if (far)
         {
             c.a *= FarAlpha(p);
-            if (c.a > 0.01f && occludeLabels && LabelBehindAircraft(p)) return;
+            if (common.ClassicText && c.a > 0.01f && occludeLabels && LabelBehindAircraft(p)) return;
         }
         if (c.a <= 0.01f) return;
         lbls.Add(new Lbl { P = p, S = s, Size = size, Anchor = anchor, C = c, MaxWidth = maxWidth, Far = far });
@@ -1367,19 +1391,82 @@ public partial class FlightHud : MonoBehaviour
 
     // Warnings
 
+    // Weather advisories are refreshed each frame, independently of CRT interference.
+    static int outageFrame = -1, outageSeed;
+    static float outageAge;
+
+    public static void SetInstrumentOutage(int seed, float seconds)
+    {
+        outageFrame = Time.frameCount;
+        outageSeed = seed;
+        outageAge = seconds;
+    }
+
+    // A single selection per strike. The second channel recovers first.
+    public static int InstrumentOutage(int available, int seed, float age)
+    {
+        if (!(age >= 0f && age < 3.2f)) return 0;
+        int start = (int)((uint)seed % 6u);
+        int selected = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            int channel = 1 << ((i + start) % 6);
+            if ((available & channel) == 0) continue;
+            if (selected != 0) return selected | channel;
+            selected = channel;
+            if ((seed & 8) == 0 || age >= 1.8f) break;
+        }
+        return selected;
+    }
+
+    static int lightningPhase, lightningFrame = -1, lightningDrawnFrame = -1;
+    public static void SetLightningAlert(int phase)
+    {
+        lightningPhase = phase;
+        lightningFrame = Time.frameCount;
+    }
+
+    public static bool IsLightningAlertHandled
+    {
+        get { return lightningDrawnFrame == Time.frameCount; }
+    }
+
     void BuildWarnings()
     {
-        if (!pullUp && !stall) return;
+        int phase = lightningFrame == Time.frameCount ? lightningPhase : 0;
+        if (phase != 0) lightningDrawnFrame = Time.frameCount;
+        bool fault = StrikeActive;
+        bool showPull = fault ? (faultMask & 1) != 0 : pullUp;
+        bool showStall = fault ? (faultMask & 2) != 0 : stall;
+        if (!showPull && !showStall && phase == 0) return;
+        // Keep short weather warnings visible on the first frame.
         bool on = Mathf.Repeat(Time.realtimeSinceStartup, 0.5f) < 0.35f;
-        if (!on) return;
         float cx = W * 0.5f, y = H * cfg.TapeY + 80f * S;
         int big = Mathf.RoundToInt(30f * S);
-        if (pullUp)
+        if (fault)
         {
-            Label(G(cx, y), "PULL UP", big, TextAnchor.MiddleCenter, cfg.PullColor, false);
-            y += 40f * S;
+            DrawWarningFault(G(cx, y), big, showPull, showStall);
+            y += 70f * S; // Keep the lightning annunciator steady.
         }
-        if (stall) Label(G(cx, y), "STALL", big, TextAnchor.MiddleCenter, cfg.StallColor, false);
+        else
+        {
+            if (showPull)
+            {
+                if (on) Label(G(cx, y), "PULL UP", big, TextAnchor.MiddleCenter, cfg.PullColor, false);
+                y += 40f * S;
+            }
+            if (showStall)
+            {
+                if (on) Label(G(cx, y), "STALL", big, TextAnchor.MiddleCenter, cfg.StallColor, false);
+                y += 40f * S;
+            }
+        }
+        if (phase != 0)
+        {
+            Color ink = phase == 1 ? cfg.StallColor : cfg.PullColor;
+            if (!on) ink.a *= 0.65f;
+            Label(G(cx, y), phase == 1 ? "STATIC CHARGE" : "LIGHTNING STRIKE", big, TextAnchor.MiddleCenter, ink, false);
+        }
     }
 
     // HUD button and menu
@@ -1477,6 +1564,7 @@ public partial class FlightHud : MonoBehaviour
         }
         var s = MenuProfile;
         s.Visible = Toggle(s.Visible, menuTab == 1 ? "Show HUD in first-person view" : "Show HUD in third-person view");
+        s.HideFtLabels = Toggle(s.HideFtLabels, "Hide aircraft FT labels with HUD");
         s.HideWithUi = Toggle(s.HideWithUi, "Hide in screenshot mode / game menu");
         s.DrawBehind = Toggle(s.DrawBehind, "Lines behind the aircraft (off = on top)");
         int units = s.Units;
@@ -1521,6 +1609,7 @@ public partial class FlightHud : MonoBehaviour
             if (Ui.Choice("Range (km)", ref rangeIndex, RangeNames)) { s.MapRange = MapRanges[rangeIndex]; MarkDirty(); }
             s.MapSize = MenuRange("Map size", s.MapSize, 0.6f, 1.5f, 0.05f, (s.MapSize * 100f).ToString("0", IC) + "%");
             s.MapAirports = Toggle(s.MapAirports, "Runway locations");
+            s.MapWxr = Toggle(s.MapWxr, "Weather radar (WXR)");
             s.MapTraffic = Toggle(s.MapTraffic, "Game markers");
         }
 
@@ -1560,9 +1649,10 @@ public partial class FlightHud : MonoBehaviour
         if (Ui.Fold(ref foldAdvanced, "Advanced (all views)"))
         {
             if (Ui.ScaleRow(ref common.UiScale)) MarkDirty();
+            common.ClassicText = Toggle(common.ClassicText, "Classic text (IMGUI)");
             common.ShowButton = Toggle(common.ShowButton, "Screen button (drag to move)");
             if (GUILayout.Button("Reset button position")) { common.ButtonPos = new Vector2(-1f, -1f); MarkDirty(); }
-            GUILayout.Label("Keys: " + Keys.Label(common.KeyHud) + " HUD on/off, " + Keys.Label(common.KeyButton) + " hide/show mod buttons"
+            GUILayout.Label("Keys: " + Keys.Label(common.KeyHud) + " HUD on/off, " + Keys.Label(common.KeyButton) + " hide/show mod controls"
                 + (common.KeyMenu != KeyCode.None ? ", " + Keys.Label(common.KeyMenu) + " menu" : ""));
         }
 
@@ -1620,9 +1710,10 @@ public partial class FlightHud : MonoBehaviour
 
     void LateUpdate()
     {
+        PrepareLabelMask();
         UpdateTargetBoxes();
-        blocker.Set(0, menuOpenRect.width > 0f, menuOpenRect, drawnScale);
-        blocker.Set(1, buttonRect.width > 0f, buttonRect, drawnScale);
+        blocker.Set(0, !GameUi.HideModUi && menuOpenRect.width > 0f, menuOpenRect, drawnScale);
+        blocker.Set(1, !GameUi.HideModUi && buttonRect.width > 0f, buttonRect, drawnScale);
         blocker.Set(2, mapVisible && MapButtonsActive(), RangeBar(), 1f);
         blocker.Set(3, worldOpen, new Rect(0, 0, Screen.width, Screen.height), 1f);
     }

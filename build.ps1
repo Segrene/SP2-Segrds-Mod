@@ -3,8 +3,10 @@ param(
     [string]$GameRoot = 'C:\Program Files (x86)\Steam\steamapps\common\SimplePlanes 2',
     [string]$LoaderZip,
     [switch]$Install,
-    [switch]$TestFlight
+    [switch]$TestFlight,
+    [switch]$TestApproach
 )
+if ($TestApproach) { $TestFlight = $true }
 $ErrorActionPreference = 'Stop'
 $local = Join-Path $PSScriptRoot '_local'
 $loader = Join-Path $local 'loader'
@@ -34,7 +36,7 @@ dotnet build "$PSScriptRoot\SmokeTest\SP2Smoke.csproj" -c Release -m:1 -p:UseSha
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 $release = Join-Path $PSScriptRoot 'release'
 New-Item -ItemType Directory -Force -Path $release | Out-Null
-$mods = 'AceCamera','FlightHUD','ViewDistance'
+$mods = 'AceCamera','FlightHUD','ViewDistance','WutheringWinds'
 foreach ($mod in $mods) {
     Copy-Item -LiteralPath "$PSScriptRoot\$mod\bin\Release\net48\$mod.dll" -Destination $release -Force
 }
@@ -77,6 +79,7 @@ $start.WorkingDirectory = $GameRoot
 $start.UseShellExecute = $false
 $start.Arguments = '-logFile "' + $log + '"'
 $start.EnvironmentVariables['SG_SP2_TEST'] = $results
+if ($TestApproach) { $start.EnvironmentVariables['SG_SP2_APPROACH'] = '1' }
 $start.EnvironmentVariables['SteamAppId'] = '2840470'
 Copy-Item -LiteralPath "$PSScriptRoot\SmokeTest\bin\Release\net48\SP2Smoke.dll" -Destination $test
 try {

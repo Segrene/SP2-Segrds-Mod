@@ -17,7 +17,8 @@ using UnityEngine.SceneManagement;
 [BepInDependency("sg.sp2.acecamera")]
 [BepInDependency("sg.sp2.flighthud")]
 [BepInDependency("sg.sp2.viewdistance")]
-public sealed class SmokeTest : BaseUnityPlugin
+[BepInDependency("sg.sp2.wutheringwinds")]
+public sealed partial class SmokeTest : BaseUnityPlugin
 {
     private float deadline;
     private string folder;
@@ -34,7 +35,7 @@ public sealed class SmokeTest : BaseUnityPlugin
         folder = Environment.GetEnvironmentVariable("SG_SP2_TEST");
         if (string.IsNullOrEmpty(folder)) { enabled = false; return; }
         Application.runInBackground = true;
-        deadline = Time.realtimeSinceStartup + 95;
+        deadline = Time.realtimeSinceStartup + (Environment.GetEnvironmentVariable("SG_SP2_APPROACH") == "1" ? 240 : 155);
         StartCoroutine(Guard());
     }
 
@@ -61,6 +62,14 @@ public sealed class SmokeTest : BaseUnityPlugin
         AceCameraTests.RunAll();
         FlightRouteTests.Run();
         ViewDistanceTests.RunAll();
+        WeatherMath();
+        WeatherVotes();
+        var winds = FindFirstObjectByType<WutheringWinds>();
+        Require(winds != null, "WutheringWinds missing");
+        var settings = Read<WutheringWindsConfig>(winds, "cfg");
+        var testWeather = WutheringWindsConfig.CreateDefault();
+        testWeather.PlayerStrikeEnabled = false;
+        typeof(WutheringWinds).GetField("cfg", Fields).SetValue(winds, testWeather);
         Logger.LogInfo("Starting Fly Solo");
         Assets.Scripts.Game.Instance.SceneManager.LoadFlight();
         while (FlightSceneScript.Instance == null || FlightSceneScript.Instance.LocalPlayer == null)
@@ -72,6 +81,37 @@ public sealed class SmokeTest : BaseUnityPlugin
             player.SpawnAircraft(true);
         while (player.Aircraft == null || !player.Aircraft.IsInitialized) yield return null;
         yield return new WaitForSecondsRealtime(2);
+        // Padlock uses fixed markers 300-500 m away. An airborne start moves
+        // the observer hundreds of metres during the hold and invalidates the angles.
+        if (player.Aircraft.Velocity.magnitude > 15 || player.Aircraft.AltitudeAgl > 35)
+        {
+            var savedLocation = player.StartLocation;
+            var oldCraft = player.Aircraft;
+            var runway = System.Linq.Enumerable.FirstOrDefault(FlightSceneScript.Instance.StartLocationManager.Locations,
+                location => !location.IsDynamicLocation && location.InitialSpeed <= 1 && location.InitialVelocity.sqrMagnitude < 1 &&
+                    (location.IsRunwayTakeoff || (location.DisplayName ?? "").IndexOf("Runway", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     ((location.Id ?? "").IndexOf("Airport", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                      (location.DisplayName ?? "").IndexOf("Helipad", StringComparison.OrdinalIgnoreCase) < 0)));
+            Require(runway != null, "No stationary runway on this map");
+            player.StartLocation = runway;
+            try { player.SpawnAircraft(); }
+            finally { player.StartLocation = savedLocation; }
+            while (player.IsLoadingCraft || player.Aircraft == null || player.Aircraft == oldCraft || !player.Aircraft.IsInitialized)
+                yield return null;
+            yield return new WaitForSecondsRealtime(2f);
+            Logger.LogInfo("Stationary runway speed=" + player.Aircraft.Velocity.magnitude);
+        }
+        if (Environment.GetEnvironmentVariable("SG_SP2_APPROACH") == "1")
+        {
+            var probe = CheckApproach(winds, testWeather, player);
+            while (probe.MoveNext()) yield return probe.Current;
+            typeof(WutheringWinds).GetField("cfg", Fields).SetValue(winds, settings);
+            FlightSceneScript.Instance.ExitLevel();
+            while (SceneManager.GetActiveScene().name != "MainMenu") yield return null;
+            Logger.LogInfo("PASS: solo flight approach probe");
+            Application.Quit();
+            yield break;
+        }
         var camera = CameraManagerScript.Instance;
         var hud = FindFirstObjectByType<FlightHud>();
         var ace = FindFirstObjectByType<AceCamera>();
@@ -84,6 +124,8 @@ public sealed class SmokeTest : BaseUnityPlugin
         Logger.LogInfo("Initial view " + original.Name + " preferred " + PlayerPrefs.GetString(GameInputs.Instance.NextView.Id));
         if (PlayerPrefs.GetString(GameInputs.Instance.NextView.Id) == AceCamera.ViewModeName)
             Require(original.Name == AceCamera.ViewModeName, "Preferred view not restored");
+        var cycleTests = CheckCameraCycle(ace, camera);
+        while (cycleTests.MoveNext()) yield return cycleTests.Current;
         camera.SwitchToViewMode("Chase View", false, false);
         yield return new WaitForSecondsRealtime(1);
         var next = GameInputs.Instance.NextTarget;
@@ -105,6 +147,11 @@ public sealed class SmokeTest : BaseUnityPlugin
             Time.frameCount - Read<int>(hud, "builtFrame") <= 2 &&
             Read<Material>(hud, "matTop") != null && Read<bool>(hud, "mapVisible"), "HUD not drawn");
         Require(!float.IsNaN(camera.CameraTransform.position.x) && camera.MainCamera.fieldOfView > 0, "Camera pose");
+        Require(typeof(AceCamera).GetField("weatherMotion", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null) != null,
+            "AceCamera did not bind weather");
+        Logger.LogInfo("Volume active=" + typeof(WutheringWinds).GetProperty("VolumeActive", Fields).GetValue(winds));
+        var desktop = CheckDesktop(hud, camera.MainCamera);
+        while (desktop.MoveNext()) yield return desktop.Current;
         var padlock = CheckPadlock(ace, player);
         while (padlock.MoveNext()) yield return padlock.Current;
         camera.SwitchToViewMode("Orbit View", false, false);
@@ -119,20 +166,67 @@ public sealed class SmokeTest : BaseUnityPlugin
             yield return new WaitForSecondsRealtime(1);
             Require(Read<bool>(hud, "cockpitView"), "Cockpit profile");
             Require(!(bool)routeMask.GetValue(hud), "Cockpit masks route guidance");
+            var maskTest = CheckCockpit(ace, hud, camera);
+            while (maskTest.MoveNext()) yield return maskTest.Current;
             Logger.LogInfo("Cockpit profile passed");
         }
         camera.SwitchToCamera(original);
         yield return new WaitForSecondsRealtime(1);
-        foreach (var mod in new MonoBehaviour[] { hud, ace, vd })
+        var mods = new MonoBehaviour[] { hud, ace, vd, winds };
+        foreach (var mod in mods)
         {
+            if (mod == ace) typeof(AceCamera).GetField("foldViews", Fields).SetValue(ace, true);
             var method = mod.GetType().GetMethod("ToggleMenu", Fields);
             method.Invoke(mod, null);
             yield return new WaitForSecondsRealtime(0.7f);
+            if (mod == ace) Require(Read<Rect>(ace, "menuOpenRect").height > 250, "Collapsed view settings");
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, mod.GetType().Name + ".png"));
             yield return new WaitForSecondsRealtime(0.8f);
+            Rect Button(MonoBehaviour m) => Read<Rect>(m, m == vd ? "drawnBtn" : "buttonRect");
+            var buttons = Array.ConvertAll(mods, m => Button(m).width > 0);
+            var ui = FlightSceneScript.Instance.FlightUI;
+            bool initial = ui.Visible;
+            try
+            {
+                ui.Visible = false;
+                yield return null;
+                yield return null;
+                string rect = mod == vd ? "drawnWin" : "menuOpenRect";
+                Require(Read<Rect>(mod, rect).width > 0, "F9 hid " + mod.GetType().Name);
+                for (int i = 0; i < mods.Length; i++)
+                    Require((Button(mods[i]).width > 0) == buttons[i], "F9 button " + mods[i].GetType().Name);
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    foreach (var m in mods)
+                        m.GetType().Assembly.GetType("SgModUi.GameUi").GetMethod("ToggleVisibility").Invoke(null, null);
+                    yield return null;
+                    yield return null;
+                    Require((Read<Rect>(mod, rect).width > 0) == (pass == 1), "Insert window " + mod.GetType().Name);
+                    for (int i = 0; i < mods.Length; i++)
+                        Require((Button(mods[i]).width > 0) == (pass == 1 && buttons[i]),
+                            "Insert button " + mods[i].GetType().Name);
+                }
+            }
+            finally { ui.Visible = initial; }
             method.Invoke(mod, null);
         }
+        Logger.LogInfo("F9 visibility and Insert toggle passed for all four menus");
         yield return new WaitForSecondsRealtime(1);
+        var startConfig = Read<AceCameraCommon>(ace, "common");
+        bool startInAce = startConfig.StartInAce;
+        string savedView = PlayerPrefs.GetString(GameInputs.Instance.NextView.Id);
+        try
+        {
+            startConfig.StartInAce = true;
+            var weather = CheckWeather(winds, testWeather, player);
+            while (weather.MoveNext()) yield return weather.Current;
+            Require(camera.Controller.Name == AceCamera.ViewModeName &&
+                PlayerPrefs.GetString(GameInputs.Instance.NextView.Id) == savedView, "Ace startup override");
+        }
+        finally { startConfig.StartInAce = startInAce; }
+        testWeather.Enabled = true;
+        testWeather.ApplyPreset(WutheringWindsConfig.PresetYinshi);
+        testWeather.PlayerStrikeEnabled = false;
         var initialLocation = player.StartLocation;
         var groundCraft = player.Aircraft;
         var pos = groundCraft.GlobalPosition + Vector3.up * 1200;
@@ -156,6 +250,44 @@ public sealed class SmokeTest : BaseUnityPlugin
             " airports=" + Read<ICollection>(hud, "airports").Count + " paused=" + PauseManager.Paused);
         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "air.png"));
         yield return new WaitForSecondsRealtime(1f);
+        testWeather.ApplyPreset(WutheringWindsConfig.PresetTempest);
+        testWeather.PlayerStrikeEnabled = false;
+        yield return new WaitForSecondsRealtime(0.7f);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "air-tempest.png"));
+        yield return new WaitForSecondsRealtime(0.5f);
+        // Arm only the warning, then cancel it well before impact.
+        testWeather.PlayerStrikeEnabled = true;
+        testWeather.AiStrikeEnabled = false;
+        testWeather.StrikeWarningSec = 3;
+        typeof(WutheringWinds).GetField("countdown", Fields).SetValue(winds, 1.25f);
+        var boltLines = Read<LineRenderer[]>(winds, "bolts");
+        bool Arcs() => boltLines[5].enabled || boltLines[6].enabled || boltLines[7].enabled;
+        for (int i = 0; i < 12 && !Arcs(); ++i) yield return null;
+        Require(Arcs() && Read<float>(winds, "countdown") > 0, "Missing corona warning");
+        yield return new WaitForSecondsRealtime(0.22f);
+        Require(Arcs(), "Missing active warning arcs");
+        Logger.LogInfo("Corona tips " + string.Join(", ", Read<Vector3[]>(winds, "tips")));
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "corona.png"));
+        yield return new WaitForSecondsRealtime(0.15f);
+        testWeather.PlayerStrikeEnabled = false;
+        testWeather.AiStrikeEnabled = true;
+        yield return new WaitForSecondsRealtime(0.2f);
+        Require(!Arcs() && FlightHud.ExternalGlitchLevel == 0, "Corona cancellation");
+        Logger.LogInfo("Airborne corona and charge cancellation passed");
+        var flightCockpit = views.Find(v => v is CockpitCameraController || v.IsFirstPerson);
+        if (flightCockpit != null)
+        {
+            camera.SwitchToCamera(flightCockpit);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Require((bool)typeof(WutheringWinds).GetProperty("GlassActive", Fields).GetValue(winds), "Airborne glass");
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "air-glass.png"));
+            yield return new WaitForSecondsRealtime(0.25f);
+            camera.SwitchToViewMode(AceCamera.ViewModeName, false, false);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Require(!(bool)typeof(WutheringWinds).GetProperty("GlassActive", Fields).GetValue(winds), "Exterior glass leak");
+        }
+        testWeather.ApplyPreset(WutheringWindsConfig.PresetYinshi);
+        testWeather.PlayerStrikeEnabled = false;
         // Compare the same rendered frame, even on craft that quickly lose the initial speed.
         yield return new WaitForEndOfFrame();
         CheckTelemetry(hud, player);
@@ -186,6 +318,11 @@ public sealed class SmokeTest : BaseUnityPlugin
         finally { common.ActiveProfile = savedProfile; }
         Require(Read<ICollection>(hud, "airports").Count > 0 && Read<bool>(ace,"hasLastOutput"), "Airports or Ace missing");
 
+        Require(winds.Active && FlightHud.HasExternalWeatherRadar, "Weather after respawn");
+        var network = CheckWeatherNetwork(winds, player, testWeather);
+        while (network.MoveNext()) yield return network.Current;
+        testWeather.Enabled = false;
+        yield return new WaitForSecondsRealtime(0.4f);
         // ViewDistance runtime check: 100% baseline -> 200% + clear fog -> restore to baseline.
         var vdCfg = Read<ViewDistanceConfig>(vd, "cfg");
         bool origVdEnabled = vdCfg.Enabled;
@@ -236,6 +373,7 @@ public sealed class SmokeTest : BaseUnityPlugin
             if (om != null && om.isActiveAndEnabled && baseMinPx > 0f)
                 Require(Mathf.Abs(optMinPx - Mathf.Max(vdCfg.MinOcclusionPx, baseMinPx / 1.5f)) < 0.1f, "VD Optimal minPx mismatch");
 
+            CheckIdleCameras(vd, baseFar, optFar);
             // Exercise the restart callback while the scene objects survive.
             vd.GetType().GetMethod("OnLevelRestarted", Fields).Invoke(vd, new object[] { null, EventArgs.Empty });
             Require(Mathf.Abs(camera.MainCamera.farClipPlane - baseFar) < 50f, "VD restart did not restore camera");
@@ -296,10 +434,11 @@ public sealed class SmokeTest : BaseUnityPlugin
             mSetFog.Invoke(vd, new object[] { origVdFogPct, false });
         }
 
+        typeof(WutheringWinds).GetField("cfg", Fields).SetValue(winds, settings);
         FlightSceneScript.Instance.ExitLevel();
         while (SceneManager.GetActiveScene().name != "MainMenu") yield return null;
         yield return new WaitForSecondsRealtime(2);
-        Logger.LogInfo("PASS: solo flight, views, HUD, ViewDistance, input restoration, exit");
+        Logger.LogInfo("PASS: solo flight, views, HUD, ViewDistance, WutheringWinds, input restoration, exit");
         Application.Quit();
     }
 
@@ -340,7 +479,9 @@ public sealed class SmokeTest : BaseUnityPlugin
             Require(tracker.AfterDeath && after.PadlockActive &&
                 Vector3.Angle(before.CameraRotation * Vector3.forward, after.CameraRotation * Vector3.forward) < 3f,
                 "Camera lost direction after transform removal");
-            yield return new WaitForSecondsRealtime(2.2f);
+            // The solver caps each frame at 100 ms, including screenshot stalls.
+            float expiry = Time.realtimeSinceStartup + 4f;
+            while (tracker.AfterDeath && Time.realtimeSinceStartup < expiry) yield return null;
             Require(!tracker.AfterDeath, "Padlock delay did not expire");
             if (system.CurrentTarget == null)
                 Require(!Read<bool>(ace, "targetHoldToggledOn"), "Toggle stayed latched without a target");
@@ -394,6 +535,7 @@ public sealed class SmokeTest : BaseUnityPlugin
     }
     private void CheckTelemetry(FlightHud hud, FlightScenePlayer player)
     {
+        Require(player.Aircraft != null && !player.Aircraft.CriticallyDamaged && player.Aircraft.Velocity.magnitude < 240, "Unstable air spawn");
         float expected = (player.Aircraft.Velocity - player.Aircraft.WindVelocity).magnitude;
         float speed = Read<float>(hud, "tas");
         float altitude = Read<float>(hud, "alt");

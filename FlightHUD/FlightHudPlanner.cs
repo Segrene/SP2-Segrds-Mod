@@ -54,6 +54,7 @@ public partial class FlightHud
             }
             foreach (var airport in airports)
             {
+                if (airport.Hidden) continue;
                 min = Vector2.Min(min, airport.Position);
                 max = Vector2.Max(max, airport.Position);
             }
@@ -80,6 +81,7 @@ public partial class FlightHud
         if (!haveData || ac == null) return;
         PlannerLayout();
         ReadAirports();
+        TrackAirports();
         if (metresPerPixel <= 0) FitPlan();
         worldOpen = true;
         pressed = dragging = confirmClear = false;

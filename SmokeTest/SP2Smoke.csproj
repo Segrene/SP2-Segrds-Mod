@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../FlightHUD/FlightHUD.csproj;../AceCamera/AceCamera.csproj;../ViewDistance/ViewDistance.csproj" Private="false" />
-    <Reference Include="$(Managed)\Enviro3.Runtime.dll" Private="false" />
+    <ProjectReference Include="../FlightHUD/FlightHUD.csproj;../AceCamera/AceCamera.csproj;../ViewDistance/ViewDistance.csproj;../WutheringWinds/WutheringWinds.csproj" Private="false" />
+    <Reference Include="$(Managed)\Enviro3.Runtime.dll;$(Managed)\WaveHarmonic.Crest.dll;$(Managed)\WaveHarmonic.Crest.Shared.dll;$(Managed)\Unity.Mathematics.dll;$(Managed)\Unity.Collections.dll;$(Managed)\FishNet.Runtime.dll" Private="false" />
   </ItemGroup>
 </Project>

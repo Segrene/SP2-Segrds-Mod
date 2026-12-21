@@ -10,6 +10,8 @@
     <Version>0.1.1</Version>
     <DebugType Condition="'$(Configuration)' != 'Release'">embedded</DebugType>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <!-- Keep Unity render graph caller paths relative across release builds. -->
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)=./</PathMap>
     <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>

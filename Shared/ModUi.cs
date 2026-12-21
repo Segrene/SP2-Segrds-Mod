@@ -17,7 +17,7 @@ namespace SgModUi
 
     internal static class Ui
     {
-        public const string KitVersion = "SP2 0.1";
+        public const string KitVersion = "SP2 0.2";
         public const float WindowWidth = 340f;
         public const float ButtonHeight = 26f;
         public const float LabelWidth = 80f;
@@ -495,7 +495,26 @@ namespace SgModUi
         public static bool Typing => Assets.Scripts.Scenes.Startup.SimplePlanesDevConsoleScript.IsConsoleOpen ||
             (Assets.Scripts.Game.TryGetInstance(out var game) && game.UserInterface?.IsTextInputFocused == true);
         public static bool DialogOpen => Assets.Scripts.Game.TryGetInstance(out var game) && game.UserInterface?.AnyDialogsOpen == true;
-        public static bool HideModUi => !InLevel || FlightUIScript.UIHidden || DialogOpen;
+        // F9 belongs to the game. Insert temporarily hides mod controls without
+        // changing per-profile button preferences or losing an open window.
+        public static bool HiddenByButton { get; private set; }
+        public static void ToggleVisibility()
+        {
+            HiddenByButton = !HiddenByButton;
+            if (HiddenByButton) GameKeyboard.Release();
+        }
+
+        public static void ReadVisibilityKey(KeyCode key, KeyCode menu, ref bool button)
+        {
+            if (!InLevel || !Keys.Pressed(key) || !Application.isFocused || Keys.ModifierHeld()
+                || Typing || DialogOpen) return;
+            ToggleVisibility();
+            // Older versions persisted Insert as button=false. Restore access
+            // for profiles with no other shortcut to open settings.
+            if (!HiddenByButton && menu == KeyCode.None) button = true;
+        }
+
+        public static bool HideModUi => !InLevel || DialogOpen || HiddenByButton;
         public static bool MenuOpen => InLevel && FlightSceneScript.Instance.FlightUI?.Flyouts?.Selected?.IsOpen == true;
     }
     // Keyboard shortcuts
@@ -518,6 +537,12 @@ namespace SgModUi
         }
 
         public static bool Pressed(KeyCode k) { return k != KeyCode.None && Input.GetKeyDown(k); }
+
+        public static KeyCode VisibilityKey(string value)
+        {
+            var key = Parse(value);
+            return key == KeyCode.F9 ? KeyCode.Insert : key;
+        }
 
         public static KeyCode Parse(string v)
         {

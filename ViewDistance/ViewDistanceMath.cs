@@ -169,7 +169,7 @@ public sealed class ViewDistanceConfig
             case "buttonpos": ButtonPos = ParseButtonPos(value); break;
             case "key_menu":
             case "key_window": KeyMenu = Keys.Parse(value); break;
-            case "key_button": KeyButton = Keys.Parse(value); break;
+            case "key_button": KeyButton = Keys.VisibilityKey(value); break;
             case "key_up":
             case "key_down":
             case "key_reset":
@@ -218,14 +218,14 @@ public sealed class ViewDistanceConfig
         var ic = CultureInfo.InvariantCulture;
         var sb = new StringBuilder(2048);
         sb.AppendLine(Cfg.Header("ViewDistance", version, "Edit and save; the game picks changes up within 1 second."));
-        sb.AppendLine("# Click the VD button to open settings, or press " + Cfg.KeyName(KeyButton) + " to show/hide on-screen mod buttons.");
+        sb.AppendLine("# Click the VD button to open settings, or press " + Cfg.KeyName(KeyButton) + " to hide/restore mod buttons and open windows.");
         sb.AppendLine("# ---- common settings ----");
         Cfg.Line(sb, "enabled", Cfg.Bs(Enabled), "false = restore game defaults");
         Cfg.Line(sb, "uiscale", UiScale.ToString("0.##", ic), "menu size, 0 = auto (by screen height, 2 on 4K), or 0.5 - 4");
         Cfg.Line(sb, "button", Cfg.Bs(ShowButton), "on-screen VD button that opens settings (drag to move)");
         Cfg.Line(sb, "buttonpos", Cfg.V2s(ButtonPos), "button position as a fraction of the screen from top-left, -1, -1 = default slot");
         Cfg.Line(sb, "key_menu", Cfg.KeyName(KeyMenu), "hotkeys: Unity KeyCode names or None (ignored while modifiers are held or typing)");
-        Cfg.Line(sb, "key_button", Cfg.KeyName(KeyButton), "show/hide on-screen mod buttons");
+        Cfg.Line(sb, "key_button", Cfg.KeyName(KeyButton), "hide/restore mod buttons and open windows");
         sb.AppendLine("# ---- ViewDistance (SP2) ----");
         Cfg.Line(sb, "percent", ViewDistanceMath.FormatPct(Percent), "overall visibility %, 100 = game default (" + ViewDistanceMath.FormatPct(MinPercent) + " - " + ViewDistanceMath.FormatPct(MaxPercent) + ")");
         Cfg.Line(sb, "fogpercent", FormatFogPercentCfg(FogPercent), "separate fog visibility %: -1 = follow percent, 0 = off (clear), or 25 - 1000");

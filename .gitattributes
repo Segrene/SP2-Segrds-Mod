@@ -1,2 +1,3 @@
-# All three plugins embed this file byte for byte.
+# All four plugins embed this file byte for byte.
 LICENSE text eol=lf
+*.bundle binary

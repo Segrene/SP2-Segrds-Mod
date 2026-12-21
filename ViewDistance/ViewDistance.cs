@@ -25,7 +25,7 @@ using WaveHarmonic.Crest.Internal;
 
 public class ViewDistance : MonoBehaviour
 {
-    public const string Version = "0.1.0";
+    public const string Version = "0.1.2";
 
     private const BindingFlags AnyInst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -45,6 +45,7 @@ public class ViewDistance : MonoBehaviour
     private sealed class CamRec
     {
         public readonly VdTrack Far = new VdTrack();
+        public bool World;
     }
 
     private sealed class ProxRec
@@ -291,12 +292,13 @@ public class ViewDistance : MonoBehaviour
         else if (wasInActiveFlight)
         {
             wasInActiveFlight = false;
+            RestoreCameras();
             RestoreAssetTracks();
             RestoreLodBias();
         }
 
-        blocker.Set(0, drawnWin.width > 0f, drawnWin, drawnScale);
-        blocker.Set(1, drawnBtn.width > 0f, drawnBtn, drawnScale);
+        blocker.Set(0, !GameUi.HideModUi && drawnWin.width > 0f, drawnWin, drawnScale);
+        blocker.Set(1, !GameUi.HideModUi && drawnBtn.width > 0f, drawnBtn, drawnScale);
     }
 
     private void RestoreAll(bool allowProximityUpdate)
@@ -305,15 +307,7 @@ public class ViewDistance : MonoBehaviour
         cfg.Enabled = false;
         try
         {
-            foreach (var kv in cams)
-            {
-                if (kv.Key != null && kv.Value.Far.Has && !ViewDistanceMath.Same(kv.Key.farClipPlane, kv.Value.Far.BaseValue))
-                {
-                    kv.Key.farClipPlane = kv.Value.Far.BaseValue;
-                    kv.Value.Far.SetValue = kv.Key.farClipPlane;
-                }
-            }
-
+            RestoreCameras();
             RestoreAssetTracks();
             RestoreUnityFog();
             RestoreOcclusion();
@@ -441,6 +435,22 @@ public class ViewDistance : MonoBehaviour
         catch (Exception) { }
     }
 
+    private void RestoreCameras()
+    {
+        // Disabled cameras can be reused on the next view change. Respect a
+        // replacement distance supplied by the game while a camera was idle.
+        foreach (var pair in cams)
+        {
+            Camera cam = pair.Key;
+            VdTrack far = pair.Value.Far;
+            if (!cam || !far.Has) continue;
+            far.Rebase(cam.farClipPlane);
+            if (!ViewDistanceMath.Same(far.SetValue, far.BaseValue))
+                cam.farClipPlane = far.BaseValue;
+            far.SetValue = cam.farClipPlane;
+        }
+    }
+
     private void ApplyCamera(Camera cam)
     {
         if (cam == null || cam.orthographic || cam.cameraType != CameraType.Game || cam.targetTexture != null)
@@ -455,7 +465,8 @@ public class ViewDistance : MonoBehaviour
 
         float cur = cam.farClipPlane;
         rec.Far.Rebase(cur);
-        if (rec.Far.BaseValue < cfg.MinCamFar)
+        rec.World = rec.Far.BaseValue >= cfg.MinCamFar;
+        if (!rec.World)
         {
             if (!ViewDistanceMath.Same(cur, rec.Far.BaseValue)) cam.farClipPlane = rec.Far.BaseValue;
             rec.Far.SetValue = cam.farClipPlane;
@@ -702,14 +713,15 @@ public class ViewDistance : MonoBehaviour
     private float CurrentWorldCameraFar()
     {
         var cm = CameraManagerScript.Instance;
-        if (cm != null && cm.MainCamera != null && cm.MainCamera.farClipPlane >= cfg.MinCamFar)
-            return cm.MainCamera.farClipPlane;
+        Camera main = cm != null ? cm.MainCamera : null;
+        if (main && main.isActiveAndEnabled && !main.targetTexture &&
+            cams.TryGetValue(main, out var record) && record.World) return main.farClipPlane;
 
         float best = 0f;
         foreach (var kv in cams)
         {
             var c = kv.Key;
-            if (c != null && c.isActiveAndEnabled && c.farClipPlane > best)
+            if (c && c.isActiveAndEnabled && !c.targetTexture && kv.Value.World && c.farClipPlane > best)
                 best = c.farClipPlane;
         }
         return best;
@@ -729,6 +741,7 @@ public class ViewDistance : MonoBehaviour
         globalsFrame = -1;
         nextProxPass = 0f;
         if (!InActiveFlight) return;
+        if (!cfg.Enabled || !cfg.DoCamera || Factor == 1f) RestoreCameras();
         ApplyCameras();
         ApplyEnviroAndGlobals();
         ApplyOcclusion();
@@ -823,14 +836,10 @@ public class ViewDistance : MonoBehaviour
             Cleanup();
         }
 
+        GameUi.ReadVisibilityKey(cfg.KeyButton, cfg.KeyMenu, ref cfg.ShowButton);
         GameKeyboard.Update();
 
         if (Keys.Blocked()) return;
-        if (Keys.Pressed(cfg.KeyButton))
-        {
-            cfg.ShowButton = !cfg.ShowButton;
-            SaveSoon();
-        }
         if (Keys.Pressed(cfg.KeyMenu)) ToggleMenu();
     }
 
@@ -1006,7 +1015,7 @@ public class ViewDistance : MonoBehaviour
                 cfg.ButtonPos = btn.Pos;
                 SaveSoon();
             }
-            GUILayout.Label("Keys: " + Keys.Label(cfg.KeyButton) + " hide/show mod buttons"
+            GUILayout.Label("Keys: " + Keys.Label(cfg.KeyButton) + " hide/show mod controls"
                 + (cfg.KeyMenu != KeyCode.None ? ", " + Keys.Label(cfg.KeyMenu) + " menu" : ""));
             GUILayout.Label(InfoText());
             if (GUILayout.Button("Dump info")) DumpInfo();
